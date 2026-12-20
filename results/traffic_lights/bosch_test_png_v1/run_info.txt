@@ -1,0 +1,2 @@
+weights=datasets/weights/lights_v1.pt src=datasets/dataset_test_rgb imgsz=1280 conf=0.25 device=mps labels=datasets/bosch_test/test.yaml
+frames=8334 boxes=10992 total_time=340s model_ms_per_frame(pre+inf+post, Ultralytics timer)=25.1
