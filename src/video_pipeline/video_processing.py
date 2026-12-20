@@ -38,7 +38,7 @@ TRACKER = Path(ultralytics.__file__).parent / "cfg" / "trackers" / "bytetrack.ya
 
 # source name -> weights file. The source name ends up in the CSV "source" column.
 MODELS = {
-    "light": "models/traffic_lights_y11n_1280_best.pt",   # Person 1, Google Drive
+    "light": "models/lights_v3.pt",                        # Person 1, final v3 (YOLO11s), Google Drive
     "sign": "models/traffic_signs_y11n_1280.pt",          # Person 2, GitHub Release signs-y11n-1280-v1
 }
 BASELINE = {"coco": "yolo11n.pt"}   # downloaded automatically by Ultralytics
