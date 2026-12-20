@@ -1,0 +1,8 @@
+true \ predicted,stop,yield,speed_limit,no_entry,priority_road,no_parking,background
+stop,22,1,0,1,0,0,13
+yield,0,33,0,0,0,0,15
+speed_limit,0,0,87,0,0,0,39
+no_entry,6,0,0,18,0,0,13
+priority_road,0,0,1,0,11,0,3
+no_parking,1,0,0,0,0,24,25
+background,20,7,29,7,5,11,0

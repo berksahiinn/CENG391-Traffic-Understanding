@@ -5,6 +5,8 @@ Usage (from repo root, venv active):
     python src/traffic_signs/05_train_yolo.py --name smoke --epochs 2 --fraction 0.1
   Full run:
     python src/traffic_signs/05_train_yolo.py --name y11n_1280 --epochs 100
+  Same run without horizontal flip (only fliplr changes):
+    python src/traffic_signs/05_train_yolo.py --name y11n_1280_noflip --epochs 100 --fliplr 0.0
 
 Ultralytics writes weights and plots to runs/traffic_signs/<name>/ (ignored by git).
 This script also writes results/traffic_signs/train_<name>/run_info.txt with the
@@ -33,10 +35,12 @@ def main():
     p.add_argument("--fraction", type=float, default=1.0, help="fraction of train images to use")
     p.add_argument("--patience", type=int, default=20, help="stop early after N epochs without val improvement")
     p.add_argument("--workers", type=int, default=4, help="data loading processes")
+    p.add_argument("--fliplr", type=float, default=0.5,
+                   help="probability of a horizontal flip during training (0.0 = no flip)")
     args = p.parse_args()
 
     hyp = dict(data=DATA_YAML, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
-               fraction=args.fraction, patience=args.patience, workers=args.workers,
+               fraction=args.fraction, patience=args.patience, workers=args.workers, fliplr=args.fliplr,
                seed=42, deterministic=True, device=0 if torch.cuda.is_available() else "cpu",
                # Absolute path: a relative one gets nested under runs/detect/ by ultralytics
                project=str((Path("runs") / "traffic_signs").resolve()), name=args.name, exist_ok=True)
