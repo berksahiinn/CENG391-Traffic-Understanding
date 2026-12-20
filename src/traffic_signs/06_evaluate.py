@@ -9,6 +9,8 @@ Two kinds of evaluation:
 
 Usage (repo root, venv active):
   python src/traffic_signs/06_evaluate.py --run y11n_1280
+  Only the validation split (while comparing models):
+  python src/traffic_signs/06_evaluate.py --run y11n_1280_noflip --splits val
 
 Outputs in results/traffic_signs/train_<run>/:
   metrics_ultralytics.txt   standard metrics on val and test
@@ -132,6 +134,9 @@ def fixed_conf_metrics(model, split, out_dir):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--run", required=True, help="training run name, e.g. y11n_1280")
+    p.add_argument("--splits", nargs="+", default=["val", "test"], choices=["val", "test"],
+                   help="splits to evaluate; use '--splits val' while comparing models, "
+                        "so the test set is only used once for the final model")
     args = p.parse_args()
 
     run_dir = Path("runs") / "traffic_signs" / args.run
@@ -147,9 +152,10 @@ def main():
 
     header = [f"Model: {run_dir / 'weights' / 'best.pt'}",
               "Note: best.pt was selected on val, so val numbers are slightly optimistic; test is the fair number."]
-    ul = header + ultralytics_metrics(model, "val", project, args.run) \
-        + ultralytics_metrics(model, "test", project, args.run)
-    fc = header + fixed_conf_metrics(model, "val", out_dir) + fixed_conf_metrics(model, "test", out_dir)
+    ul, fc = list(header), list(header)
+    for split in args.splits:
+        ul += ultralytics_metrics(model, split, project, args.run)
+        fc += fixed_conf_metrics(model, split, out_dir)
 
     (out_dir / "metrics_ultralytics.txt").write_text("\n".join(ul) + "\n")
     (out_dir / "metrics_conf025.txt").write_text("\n".join(fc) + "\n")
