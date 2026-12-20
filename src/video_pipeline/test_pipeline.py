@@ -187,6 +187,16 @@ def test_zip_frames_to_video_removes_output_on_error():
             time.sleep(0.1)
 
 
+
+# ---- video_processing.py ----
+
+def test_write_tracker_cfg_sets_buffer():
+    from video_processing import write_tracker_cfg   # imported here: needs ultralytics, the others don't
+    with tempfile.TemporaryDirectory() as d:
+        text = write_tracker_cfg(Path(d), 15).read_text()
+        assert "track_buffer: 15" in text and "tracker_type: bytetrack" in text
+
+
 if __name__ == "__main__":
     failed = 0
     for test_name, test in list(globals().items()):

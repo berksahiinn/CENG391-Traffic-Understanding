@@ -31,10 +31,11 @@ One row per detected box in `detections.csv`:
 |---|---|---|---|
 | `frame_index` | int | 0 for the first frame of the video | `24` |
 | `x1, y1, x2, y2` | float | `bbox_xyxy`: top-left and bottom-right corner, in pixels of the original frame | `915.0, 291.6, 957.7, 320.3` |
-| `class_name` | str | From `model.names`. Lights: red, yellow, green, off. Signs: stop, yield, speed_limit, no_entry, priority_road, no_parking | `traffic light` |
+| `class_name` | str | From `model.names`. Lights: red, yellow, green, off. Signs: stop, yield, speed_limit, no_entry, priority_road, no_parking. With `--smooth N` > 1 it is the smoothed class of the track (see below) | `traffic light` |
 | `confidence` | float | 0 to 1 | `0.2668` |
 | `track_id` | int or empty | ByteTrack id. Empty only in detect-only runs; tracking runs keep confirmed tracks only | (empty) |
 | `source` | str | Which model produced the box: `light`, `sign` or `coco`. Track ids are counted per model, so `(source, track_id)` identifies one object | `coco` |
+| `class_raw` | str | The detector's class for this box, before smoothing. Equal to `class_name` in detect-only runs and with `--smooth 1` | `traffic light` |
 
 The example is a real row from `results/video_pipeline/baseline_detect/detections.csv` (COCO model, detection only).
 
@@ -82,6 +83,11 @@ Tracking runs:
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --baseline --track --name baseline_track
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --track --name finetuned_track
 ```
+
+Two options of tracking runs:
+
+- `--smooth N` (default 1 = off): temporal smoothing of the class. For each `(source, track_id)` the pipeline keeps the last N raw classes and writes their majority as `class_name`; on a tie the class seen most recently wins. A one-frame flicker disappears, and a real change (red to green) shows up after at most ⌈N/2⌉ frames. Example with N = 5: a track seen as red, red, red, yellow, red stays red on every frame. Smoothing does not change which boxes are kept, so one `--smooth N` run gives both results: `class_raw` without smoothing and `class_name` with it. The function is `smooth_rows` in `pipeline_utils.py`.
+- `--track-buffer N` (default: the video's fps): how many frames ByteTrack keeps a lost track before it drops the id. Ultralytics counts this in frames (default 30), which is one second at 30 fps (Kraków) but two seconds at 15 fps (Bosch). The default therefore sets it to one second of video, so both videos use the same memory. Each tracking run saves the settings it used as `bytetrack.yaml` in its result folder.
 
 ## Tracking observations
 

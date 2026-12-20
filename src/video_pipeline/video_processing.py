@@ -7,14 +7,18 @@ Usage (from the repo root):
   python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --baseline --track --name baseline_track
   # both fine-tuned models with ByteTrack ids
   python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --track --name finetuned_track
+  # same, with the class of each track smoothed over its last 5 frames
+  python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --track --smooth 5 --name final_track
 
 Outputs (results/video_pipeline/<name>/):
   annotated.mp4    input video with boxes, labels, confidences and track ids (mp4v, not in git)
   detections.csv   one row per box, common detection format (pipeline_utils.CSV_FIELDS)
   run_info.txt     settings and speed
+  bytetrack.yaml   tracker settings of a --track run (track_buffer = one second of video by default)
 """
 import argparse
 import csv
+import re
 import time
 from pathlib import Path
 
@@ -24,12 +28,13 @@ import torch
 import ultralytics
 from ultralytics import YOLO
 
-from pipeline_utils import CONF, CSV_FIELDS, draw_rows, keep_rows, make_rows
+from pipeline_utils import CONF, CSV_FIELDS, draw_rows, keep_rows, make_rows, smooth_rows
 
 OUT_ROOT = Path("results") / "video_pipeline"
 IMGSZ = 1280                    # agreed with Person 1 and 2; a smaller imgsz loses the tiny objects
 TRACK_CONF = 0.1                # ByteTrack's second matching pass uses boxes between 0.1 and 0.25
-TRACKER = "bytetrack.yaml"      # ships with Ultralytics
+# Ultralytics default ByteTrack settings; only track_buffer is changed, see write_tracker_cfg
+TRACKER = Path(ultralytics.__file__).parent / "cfg" / "trackers" / "bytetrack.yaml"
 
 # source name -> weights file. The source name ends up in the CSV "source" column.
 MODELS = {
@@ -52,18 +57,39 @@ def load_models(baseline):
     return {source: YOLO(path) for source, path in paths.items()}
 
 
-def detect(model, frame, track, classes):
-    """Run one model on one frame and return its Ultralytics Results object."""
+def write_tracker_cfg(out_dir, track_buffer):
+    """Write a copy of TRACKER with track_buffer frames into out_dir and return its path.
+
+    ByteTrack keeps a lost track for track_buffer frames. The default 30 is one second at
+    30 fps (Kraków) but two seconds at 15 fps (Bosch), so run() sets it from the video's fps.
+    """
+    text, n = re.subn(r"track_buffer: \d+", f"track_buffer: {track_buffer}", TRACKER.read_text())
+    if n != 1:
+        raise RuntimeError(f"track_buffer not found in {TRACKER}")
+    path = Path(out_dir) / "bytetrack.yaml"
+    path.write_text(text)
+    return path
+
+
+def detect(model, frame, track, classes, tracker=None):
+    """Run one model on one frame and return its Ultralytics Results object.
+
+    tracker is the path of the ByteTrack settings file; it is only used when track is True.
+    """
     if not track:
         return model.predict(frame, imgsz=IMGSZ, conf=CONF, classes=classes,
                              device=DEVICE, verbose=False)[0]
     # persist=True keeps this model's tracker alive between calls; without it ids restart every frame.
     return model.track(frame, imgsz=IMGSZ, conf=TRACK_CONF, classes=classes, device=DEVICE,
-                       persist=True, tracker=TRACKER, verbose=False)[0]
+                       persist=True, tracker=str(tracker), verbose=False)[0]
 
 
-def run(video, name, baseline, track):
-    """Process the whole video and write the three output files."""
+def run(video, name, baseline, track, smooth=1, track_buffer=None):
+    """Process the whole video and write the output files.
+
+    smooth        class of each track = majority of its last `smooth` frames (1 = off)
+    track_buffer  frames a lost track is kept; None = one second of this video
+    """
     models = load_models(baseline)  # fails before any output is created
     classes = BASELINE_CLASSES if baseline else None
     cap = cv2.VideoCapture(str(video))
@@ -72,8 +98,12 @@ def run(video, name, baseline, track):
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0  # some files report 0
     size = (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
 
+    track_buffer = track_buffer or round(fps)
+
     out_dir = OUT_ROOT / name
     out_dir.mkdir(parents=True, exist_ok=True)
+    tracker = write_tracker_cfg(out_dir, track_buffer) if track else None
+    history = {}   # (source, track_id) -> last raw classes, for smooth_rows
     # The writer size must equal the frame size, otherwise OpenCV writes a broken file silently.
     writer = cv2.VideoWriter(str(out_dir / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
     if not writer.isOpened():
@@ -90,12 +120,12 @@ def run(video, name, baseline, track):
                 break
             rows = []
             for source, model in models.items():
-                r = detect(model, frame, track, classes)
+                r = detect(model, frame, track, classes, tracker)
                 infer_ms[source].append(r.speed["inference"])
                 ids = r.boxes.id.int().tolist() if r.boxes.id is not None else None
                 rows += make_rows(frame_index, source, model.names, r.boxes.xyxy.tolist(),
                                   r.boxes.cls.int().tolist(), r.boxes.conf.tolist(), ids)
-            rows = keep_rows(rows, track)  # tracking ran at TRACK_CONF
+            rows = smooth_rows(keep_rows(rows, track), history, smooth)  # tracking ran at TRACK_CONF
             draw_rows(frame, rows)
             writer.write(frame)
             csv_writer.writerows(rows)
@@ -108,7 +138,10 @@ def run(video, name, baseline, track):
     info = [f"video: {video}",
             f"weights: {', '.join(f'{s}={p}' for s, p in (BASELINE if baseline else MODELS).items())}",
             f"imgsz: {IMGSZ}  conf: {CONF}  track: {track}"
-            + (f"  (tracker {TRACKER}, tracked at conf {TRACK_CONF}, output filtered at {CONF})" if track else ""),
+            + (f"  (ByteTrack, tracked at conf {TRACK_CONF}, output filtered at {CONF},"
+               f" track_buffer {track_buffer} frames = {track_buffer / fps:.2f} s)" if track else ""),
+            f"smooth: {smooth}  (class_name = majority of the track's last {smooth} classes,"
+            " class_raw = detector class)",
             f"device: {DEVICE}",
             f"frames: {frame_index}  rows: {n_rows}",
             f"total_s: {seconds:.1f}  end_to_end_fps: {frame_index / seconds:.1f}"
@@ -125,8 +158,16 @@ def main():
     parser.add_argument("--name", required=True, help="output folder under results/video_pipeline/")
     parser.add_argument("--baseline", action="store_true", help="use the COCO model instead of the fine-tuned ones")
     parser.add_argument("--track", action="store_true", help="turn ByteTrack on")
+    parser.add_argument("--smooth", type=int, default=1,
+                        help="majority vote over the last N classes of each track (default 1 = off)")
+    parser.add_argument("--track-buffer", type=int, default=None,
+                        help="frames a lost track is kept (default: the video's fps, i.e. one second)")
     args = parser.parse_args()
-    run(args.video, args.name, args.baseline, args.track)
+    if args.smooth < 1 or (args.track_buffer is not None and args.track_buffer < 1):
+        parser.error("--smooth and --track-buffer must be at least 1")
+    if args.smooth > 1 and not args.track:
+        parser.error("--smooth needs --track (smoothing works per track id)")
+    run(args.video, args.name, args.baseline, args.track, args.smooth, args.track_buffer)
 
 
 if __name__ == "__main__":
