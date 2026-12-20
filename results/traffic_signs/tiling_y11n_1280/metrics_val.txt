@@ -1,0 +1,37 @@
+Model: runs\traffic_signs\y11n_1280\weights\best.pt | split: val | images: 217
+Device: NVIDIA GeForce RTX 4060 Laptop GPU | sahi 0.15.0 | torch 2.14.1+cu126
+conf=0.25, IoU>=0.5, class-aware | imgsz=1280
+Tiled: slice 1280x1280 original px, overlap 0.2, perform_standard_pred=True, merge: {'postprocess_type': 'GREEDYNMM', 'postprocess_match_metric': 'IOS', 'postprocess_match_threshold': 0.5, 'postprocess_class_agnostic': False}
+Time: wall-clock per image incl. SAHI pre/post-processing, GPU synchronised, image reading not included, first image used for warm-up
+
+=== normal ===
+Mean time per image: 20 ms
+class               P      R   TP   FP   GT
+stop            0.815  0.595   22    5   37
+yield           0.892  0.688   33    4   48
+speed_limit     0.692  0.659   83   37  126
+no_entry        0.783  0.486   18    5   37
+priority_road   0.846  0.733   11    2   15
+no_parking      0.725  0.580   29   11   50
+all             0.754  0.626  196   64  313
+Recall by GT height at model input (normal-mode scale, all classes):
+   <10px    0.143  (10/70)
+   10-20px  0.655  (72/110)
+   >=20px   0.857  (114/133)
+
+=== tiled ===
+Mean time per image: 139 ms
+class               P      R   TP   FP   GT
+stop            0.721  0.838   31   12   37
+yield           0.764  0.875   42   13   48
+speed_limit     0.589  0.889  112   78  126
+no_entry        0.756  0.838   31   10   37
+priority_road   0.714  1.000   15    6   15
+no_parking      0.580  0.800   40   29   50
+all             0.647  0.866  271  148  313
+Recall by GT height at model input (normal-mode scale, all classes):
+   <10px    0.814  (57/70)
+   10-20px  0.891  (98/110)
+   >=20px   0.872  (116/133)
+
+Tiled is 6.8x slower than normal per image.
