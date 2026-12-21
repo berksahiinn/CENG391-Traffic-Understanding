@@ -15,6 +15,7 @@ Usage (repo root, venv active):
 Outputs in results/traffic_signs/train_<run>/:
   metrics_ultralytics.txt   standard metrics on val and test
   metrics_conf025.txt       our fixed-threshold metrics on val and test
+  (with a single split, e.g. --splits val, the names get the split: metrics_conf025_val.txt)
   predictions_val.csv, predictions_test.csv   (common detection format)
   copies of training plots (results.png, confusion matrix, PR curve, ...)
 """
@@ -157,8 +158,10 @@ def main():
         ul += ultralytics_metrics(model, split, project, args.run)
         fc += fixed_conf_metrics(model, split, out_dir)
 
-    (out_dir / "metrics_ultralytics.txt").write_text("\n".join(ul) + "\n")
-    (out_dir / "metrics_conf025.txt").write_text("\n".join(fc) + "\n")
+    # With a single split, add its name so a later run on the other split does not overwrite it.
+    suffix = "" if len(args.splits) > 1 else f"_{args.splits[0]}"
+    (out_dir / f"metrics_ultralytics{suffix}.txt").write_text("\n".join(ul) + "\n")
+    (out_dir / f"metrics_conf025{suffix}.txt").write_text("\n".join(fc) + "\n")
     print("\n".join(ul)); print("\n".join(fc[len(header):]))
     print(f"\nSaved metrics, predictions and plots to {out_dir}")
 
