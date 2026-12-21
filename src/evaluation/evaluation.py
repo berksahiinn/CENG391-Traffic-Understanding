@@ -107,11 +107,14 @@ def load_bosch_yaml(path, first=24068, step=2, W=LIGHT_W, H=LIGHT_H):
     return pd.DataFrame(rows, columns=["image", "x1", "y1", "x2", "y2", "class_name", "occluded"])
 
 
-def load_video_csv(path, source="light"):
-    """detections.csv of the video pipeline (Person 3) -> rows of one model, keyed by frame index."""
+def load_video_csv(path, source="light", class_col="class_name"):
+    """detections.csv of the video pipeline (Person 3) -> rows of one model, keyed by frame index.
+
+    class_col="class_raw" gives the class before temporal smoothing (same boxes, only the class differs)."""
     df = pd.read_csv(path)
     df = df[df["source"] == source].copy()
     df["image"] = df["frame_index"].astype(str)
+    df["class_name"] = df[class_col]
     return df[["image", "x1", "y1", "x2", "y2", "class_name", "confidence"]]
 
 
@@ -257,9 +260,11 @@ def main():
     ap.add_argument("--imgsz", type=int, default=1280, help="model input size (longest side)")
     ap.add_argument("--iou", type=float, default=IOU_T,
                     help="IoU threshold for a match (protocol: 0.5; other values are sensitivity checks only)")
+    ap.add_argument("--class-col", default="class_name", choices=["class_name", "class_raw"],
+                    help="lights_video only: class_name = smoothed class, class_raw = before smoothing")
     a = ap.parse_args()
     if a.kind == "lights_video":
-        pred, gt = load_video_csv(a.pred), load_bosch_yaml(a.gt)
+        pred, gt = load_video_csv(a.pred, class_col=a.class_col), load_bosch_yaml(a.gt)
         classes = list(LIGHT_CLASSES.values())
     elif a.kind == "lights":
         pred = load_csv(a.pred) if a.pred.endswith(".csv") else load_yolo_txt(a.pred)
