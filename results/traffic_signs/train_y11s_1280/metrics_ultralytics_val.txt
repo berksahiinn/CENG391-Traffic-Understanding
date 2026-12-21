@@ -1,0 +1,12 @@
+Model: runs\traffic_signs\y11s_1280\weights\best.pt
+Note: best.pt was selected on val, so val numbers are slightly optimistic; test is the fair number.
+
+=== val (ultralytics val, imgsz=1280) ===
+class               P      R  mAP50 mAP50-95
+all             0.810  0.714  0.795    0.599
+stop            0.752  0.703  0.785    0.620
+yield           0.947  0.742  0.883    0.627
+speed_limit     0.789  0.711  0.773    0.588
+no_entry        0.849  0.703  0.782    0.591
+priority_road   0.812  0.867  0.864    0.661
+no_parking      0.712  0.560  0.681    0.505

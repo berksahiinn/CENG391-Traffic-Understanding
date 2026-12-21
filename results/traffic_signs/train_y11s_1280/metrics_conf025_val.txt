@@ -1,0 +1,16 @@
+Model: runs\traffic_signs\y11s_1280\weights\best.pt
+Note: best.pt was selected on val, so val numbers are slightly optimistic; test is the fair number.
+
+=== val (conf=0.25, IoU>=0.5, class-aware) ===
+class               P      R   TP   FP   GT
+stop            0.737  0.757   28   10   37
+yield           0.947  0.750   36    2   48
+speed_limit     0.705  0.738   93   39  126
+no_entry        0.794  0.730   27    7   37
+priority_road   0.722  0.867   13    5   15
+no_parking      0.633  0.620   31   18   50
+all             0.738  0.728  228   81  313
+Recall by GT height at model input (all classes):
+   <10px    0.286  (20/70)
+   10-20px  0.818  (90/110)
+   >=20px   0.887  (118/133)
