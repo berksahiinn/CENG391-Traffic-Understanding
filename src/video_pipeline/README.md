@@ -84,9 +84,10 @@ python src/video_pipeline/video_processing.py --video datasets/videos/sample_dri
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --track --name finetuned_track
 ```
 
-Two options of tracking runs:
+Options:
 
 - `--smooth N` (default 1 = off): temporal smoothing of the class. For each `(source, track_id)` the pipeline keeps the last N raw classes and writes their majority as `class_name`; on a tie the class seen most recently wins. A one-frame flicker disappears, and a real change (red to green) shows up after at most ⌈N/2⌉ frames in which the track is seen. Example with N = 5: a track seen as red, red, red, yellow, red stays red on every frame. Smoothing does not change which boxes are kept, so one `--smooth N` run gives both results: `class_raw` without smoothing and `class_name` with it. `evaluation.py` reads `class_name`, so for the unsmoothed numbers copy `class_raw` into `class_name` first (in pandas: `df.class_name = df.class_raw`). The function is `smooth_rows` in `pipeline_utils.py`.
+- `--sources light` (or `sign`; default both): run only some of the fine-tuned models. Each model works on its own, so a light-only run gives exactly the light rows of a full run, in about half the time. Used for the degradation runs, which only score lights.
 - `--track-buffer N` (default: the video's fps): how many frames ByteTrack keeps a lost track before it drops the id. Ultralytics counts this in frames (default 30), which is one second at 30 fps (Kraków) but two seconds at 15 fps (Bosch). The default therefore sets it to one second of video, so both videos use the same memory. Each tracking run saves the settings it used as `bytetrack.yaml` in its result folder.
 
 ## Tracking observations
