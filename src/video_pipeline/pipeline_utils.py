@@ -5,13 +5,17 @@ detected box, with exactly the keys in CSV_FIELDS, in that order.
 
 Example row:
   {"frame_index": 7, "x1": 10.3, "y1": 20.0, "x2": 30.0, "y2": 60.0,
-   "class_name": "green", "confidence": 0.8765, "track_id": 5, "source": "light"}
+   "class_name": "green", "confidence": 0.8765, "track_id": 5, "source": "light",
+   "class_raw": "green"}
 """
+from collections import Counter, deque
+
 import cv2
 
 # The team contract. x1, y1, x2, y2 is bbox_xyxy in pixels of the original frame.
+# class_raw is the detector's class; class_name is the same unless smooth_rows changed it.
 CSV_FIELDS = ["frame_index", "x1", "y1", "x2", "y2",
-              "class_name", "confidence", "track_id", "source"]
+              "class_name", "confidence", "track_id", "source", "class_raw"]
 CONF = 0.25   # team confidence threshold, agreed with Person 1 and 2
 
 # Box colours in BGR (OpenCV order, not RGB). Sign classes use DEFAULT_COLOR.
@@ -39,7 +43,7 @@ def make_rows(frame_index, source, names, xyxy, cls, conf, ids=None):
              "x1": round(b[0], 1), "y1": round(b[1], 1),
              "x2": round(b[2], 1), "y2": round(b[3], 1),
              "class_name": names[c], "confidence": round(p, 4),
-             "track_id": t, "source": source}
+             "track_id": t, "source": source, "class_raw": names[c]}
             for b, c, p, t in zip(xyxy, cls, conf, ids)]
 
 
@@ -68,3 +72,23 @@ def keep_rows(rows, track, conf=CONF):
     tracks makes track-mode output the same in both cases.
     """
     return [r for r in rows if r["confidence"] >= conf and (not track or r["track_id"] is not None)]
+
+
+def smooth_rows(rows, history, n):
+    """Replace each tracked row's class_name with the majority of its track's last n raw classes.
+
+    history  dict (source, track_id) -> deque of class_raw values; start with {} once per video
+    n        window length; n = 1 changes nothing
+
+    A tie goes to the class seen most recently. Rows without a track id are left as they are.
+    Example, n = 5: a track seen as red, red, red, yellow, red stays red on every frame.
+    """
+    for r in rows:
+        if r["track_id"] is None:
+            continue
+        h = history.setdefault((r["source"], r["track_id"]), deque(maxlen=n))
+        h.append(r["class_raw"])
+        counts = Counter(h)
+        best = max(counts.values())
+        r["class_name"] = next(c for c in reversed(h) if counts[c] == best)
+    return rows

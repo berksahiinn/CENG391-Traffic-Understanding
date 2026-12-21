@@ -31,10 +31,11 @@ One row per detected box in `detections.csv`:
 |---|---|---|---|
 | `frame_index` | int | 0 for the first frame of the video | `24` |
 | `x1, y1, x2, y2` | float | `bbox_xyxy`: top-left and bottom-right corner, in pixels of the original frame | `915.0, 291.6, 957.7, 320.3` |
-| `class_name` | str | From `model.names`. Lights: red, yellow, green, off. Signs: stop, yield, speed_limit, no_entry, priority_road, no_parking | `traffic light` |
+| `class_name` | str | From `model.names`. Lights: red, yellow, green, off. Signs: stop, yield, speed_limit, no_entry, priority_road, no_parking. With `--smooth N` > 1 it is the smoothed class of the track (see below) | `traffic light` |
 | `confidence` | float | 0 to 1 | `0.2668` |
 | `track_id` | int or empty | ByteTrack id. Empty only in detect-only runs; tracking runs keep confirmed tracks only | (empty) |
 | `source` | str | Which model produced the box: `light`, `sign` or `coco`. Track ids are counted per model, so `(source, track_id)` identifies one object | `coco` |
+| `class_raw` | str | The detector's class for this box, before smoothing. Equal to `class_name` in detect-only runs and with `--smooth 1` | `traffic light` |
 
 The example is a real row from `results/video_pipeline/baseline_detect/detections.csv` (COCO model, detection only).
 
@@ -68,7 +69,7 @@ python src/video_pipeline/video_info.py --video datasets/videos/sample_drive.mp4
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --baseline --name baseline_detect
 ```
 
-Weights go in `models/` (ignored by git): `traffic_lights_y11n_1280_best.pt` from Person 1's [Drive link](https://drive.google.com/file/d/1XzQtAnm4rvAYFkEH2tfSxi2aus6NLnha/view?usp=sharing), `traffic_signs_y11n_1280.pt` from the GitHub Release `signs-y11n-1280-v1`.
+Weights go in `models/` (ignored by git): `lights_v3.pt` (final light model, YOLO11s) from Person 1's [Drive link](https://drive.google.com/file/d/1nqtzSbwD9OeRZwJyv2HSttIMn2tFxxsF/view), `traffic_signs_y11n_1280.pt` from the GitHub Release `signs-y11n-1280-v1`. The earlier runs (`finetuned_track`, `bosch_test_*`) used the first light model, `traffic_lights_y11n_1280_best.pt` ([Drive link](https://drive.google.com/file/d/1XzQtAnm4rvAYFkEH2tfSxi2aus6NLnha/view?usp=sharing)); each `run_info.txt` names its weights.
 
 OpenCV writes `annotated.mp4` with the mp4v codec (about 50 MB for 20 s, and browsers cannot play it), so it is not in git. The committed copy is made with:
 
@@ -82,6 +83,11 @@ Tracking runs:
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --baseline --track --name baseline_track
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --track --name finetuned_track
 ```
+
+Two options of tracking runs:
+
+- `--smooth N` (default 1 = off): temporal smoothing of the class. For each `(source, track_id)` the pipeline keeps the last N raw classes and writes their majority as `class_name`; on a tie the class seen most recently wins. A one-frame flicker disappears, and a real change (red to green) shows up after at most ⌈N/2⌉ frames in which the track is seen. Example with N = 5: a track seen as red, red, red, yellow, red stays red on every frame. Smoothing does not change which boxes are kept, so one `--smooth N` run gives both results: `class_raw` without smoothing and `class_name` with it. `evaluation.py` reads `class_name`, so for the unsmoothed numbers copy `class_raw` into `class_name` first (in pandas: `df.class_name = df.class_raw`). The function is `smooth_rows` in `pipeline_utils.py`.
+- `--track-buffer N` (default: the video's fps): how many frames ByteTrack keeps a lost track before it drops the id. Ultralytics counts this in frames (default 30), which is one second at 30 fps (Kraków) but two seconds at 15 fps (Bosch). The default therefore sets it to one second of video, so both videos use the same memory. Each tracking run saves the settings it used as `bytetrack.yaml` in its result folder.
 
 ## Tracking observations
 
@@ -123,18 +129,54 @@ Results (`results/video_pipeline/bosch_test_detect/` and `bosch_test_track/`):
 - **Annotated excerpt.** `bosch_test_track/annotated_excerpt.mp4` shows frames 7734–8183, the 30 s with the most tracked light boxes (926). The full annotated video is too large for git.
 - Sign results on this sequence are not checked, because the Bosch labels only cover traffic lights.
 
+## Final models on both videos
+
+Light model v3 (YOLO11s), sign model `y11n_1280`, conf 0.25, imgsz 1280, MacBook M4. All tracking runs use `--smooth 5` (N fixed before looking at any result), so each CSV holds the unsmoothed class (`class_raw`) and the smoothed one (`class_name`).
+
+```bash
+python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --name krakow_final_detect
+python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --track --smooth 5 --name krakow_final_track
+python src/video_pipeline/video_processing.py --video datasets/videos/bosch_test.mp4 --name bosch_v3_detect
+python src/video_pipeline/video_processing.py --video datasets/videos/bosch_test.mp4 --track --smooth 5 --track-buffer 30 --name bosch_v3_track_buf30
+python src/video_pipeline/video_processing.py --video datasets/videos/bosch_test.mp4 --track --smooth 5 --name bosch_v3_track
+```
+
+| Run | Track buffer | Rows (light / sign) | Light tracks (≥ 15 rows) | Longest light track | Light class changes, raw → smoothed | FPS |
+|---|---|---|---|---|---|---|
+| `krakow_final_detect` | – | 98 / 380 | – | – | – | 12.6 |
+| `krakow_final_track` | 30 frames = 1 s | 3 / 325 | 2 (0) | 2 | 0 → 0 | 12.3 |
+| `bosch_v3_detect` | – | 13,721 / 389 | – | – | – | 10.9 |
+| `bosch_v3_track_buf30` | 30 frames = 2 s | 10,945 / 217 | 197 (72) | 699 | 33 → 26 | 11.3 |
+| `bosch_v3_track` | 15 frames = 1 s | 10,935 / 217 | 205 (76) | 699 | 32 → 25 | 9.4 |
+
+- **Track buffer.** With one second instead of two, Bosch gets 8 more light tracks (205 vs 197): a light that is missed for 1–2 s now comes back with a new id. Rows change by only 10 of about 11,000, so the buffer hardly changes what is detected.
+- **Smoothing.** On Bosch, majority vote over 5 frames removes 7 of 32 colour changes inside light tracks (one-second buffer run). Whether the removed changes were errors and the remaining ones are real is measured against the labels by Person 1 and Person 4.
+- **Signs on Bosch.** The Bosch sequence has no sign labels and US signs differ from the six European classes, so the 389 sign rows are not scored.
+- **Kraków lights.** v3 makes 2 short light tracks (3 rows), so European lights are still mostly missed (domain gap, see above).
+- **Speed.** FPS includes decoding, both models, tracking, drawing and writing; v3 (YOLO11s) is slower than the first light model (19.7 FPS on the Kraków tracking run before). The three Bosch runs ran one after another on the same machine, so their FPS varies a little with machine load.
+
+Statistics per track run (rows grouped by `(source, track_id)`; a class change is a frame where the class differs from the previous row of the same track):
+
+```python
+import pandas as pd
+d = pd.read_csv("results/video_pipeline/bosch_v3_track/detections.csv")
+t = d[d.source == "light"].groupby("track_id")
+n = t.size(); print(len(n), (n >= 15).sum(), n.max())
+for col in ["class_raw", "class_name"]:
+    print(col, t[col].apply(lambda s: (s != s.shift()).iloc[1:].sum()).sum())
+```
+
 ## Integration plan
 
 How the two detection modules are called and combined (code: `video_processing.py`):
 
-1. **Calling the models.** Both are YOLO11n `.pt` files loaded with `YOLO(path)`: lights from Person 1 (classes red, yellow, green, off) and signs from Person 2 (stop, yield, speed_limit, no_entry, priority_road, no_parking). Each frame goes to each model with `imgsz=1280`. Class names come from `model.names`, so nothing is hard-coded.
-2. **Tracking.** Each model is called with `model.track(frame, conf=0.1, persist=True, tracker="bytetrack.yaml")`. Every model keeps its own tracker, and afterwards only rows with conf ≥ 0.25 and a confirmed track id are kept.
+1. **Calling the models.** Both are YOLO `.pt` files loaded with `YOLO(path)`: lights from Person 1 (final v3, YOLO11s; classes red, yellow, green, off) and signs from Person 2 (stop, yield, speed_limit, no_entry, priority_road, no_parking). Each frame goes to each model with `imgsz=1280`. Class names come from `model.names`, so nothing is hard-coded.
+2. **Tracking.** Each model is called with `model.track(frame, conf=0.1, persist=True, tracker=<run folder>/bytetrack.yaml)`, the Ultralytics ByteTrack settings with `track_buffer` set to one second of video. Every model keeps its own tracker, and afterwards only rows with conf ≥ 0.25 and a confirmed track id are kept.
 3. **Combining the boxes.** The rows of both models for a frame are concatenated, each tagged with `source`. There is no cross-model NMS because the class sets do not overlap.
 4. **Output.** One annotated video and one `detections.csv` in the common format, plus `run_info.txt` with settings and speed.
 
 Next stage:
 - Evaluate on video with labels (Person 4). The Bosch test sequences have light labels; there is no labelled video for signs yet.
-- Majority-vote smoothing of the light colour per track (Person 1's suggestion), once a clip shows colour flicker inside a track.
 - Run on the RTX 4070 machine to get speed numbers comparable with the teammates' GPU numbers.
 
 ## Implementation status
@@ -149,4 +191,4 @@ Next stage:
 | Speed | measured | MacBook, Apple M4 (MPS), 1280×720 at imgsz 1280: both models + tracking 19.7 FPS end to end (light 3.7 ms, sign 3.5 ms inference per frame); COCO baseline 35.4 FPS detect only, 32.0 FPS with tracking |
 | Second test video with labelled US lights (Bosch test set) | done | `results/video_pipeline/bosch_test_detect/`, `bosch_test_track/` |
 | Evaluation on labelled video | next stage | Person 4 |
-| Colour smoothing per track | next stage | no single-frame colour flicker on either test video |
+| Class smoothing per track | done | `--smooth N`, `smooth_rows` in `pipeline_utils.py`; final runs `bosch_v3_track*/`, `krakow_final_track/` |

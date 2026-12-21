@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 
 from frames_to_video import zip_frames_to_video
-from pipeline_utils import CSV_FIELDS, draw_rows, keep_rows, make_rows
+from pipeline_utils import CSV_FIELDS, draw_rows, keep_rows, make_rows, smooth_rows
 from video_info import read_video_info, save_sample_frames
 
 NAMES = {0: "red", 1: "yellow", 2: "green", 3: "off"}
@@ -67,7 +67,7 @@ def test_make_rows_with_track_ids():
     rows = make_rows(7, "light", NAMES, [[10.26, 20.0, 30.0, 60.0]], [2], [0.87654], [5])
     assert rows == [{"frame_index": 7, "x1": 10.3, "y1": 20.0, "x2": 30.0, "y2": 60.0,
                      "class_name": "green", "confidence": 0.8765, "track_id": 5,
-                     "source": "light"}]
+                     "source": "light", "class_raw": "green"}]
     assert list(rows[0]) == CSV_FIELDS   # same keys, same order as the contract
 
 
@@ -101,6 +101,52 @@ def test_keep_rows_track_mode_keeps_only_confirmed_tracks():
 def test_keep_rows_detect_mode_keeps_rows_without_ids():
     rows = make_rows(0, "light", NAMES, [[0, 0, 1, 1]] * 2, [2, 2], [0.25, 0.2499])
     assert [r["confidence"] for r in keep_rows(rows, track=False)] == [0.25]
+
+
+def _tracked(seq, n, source="light", tid=5):
+    """Feed one tracked box per frame, with the classes in seq; return the smoothed class names."""
+    history, names = {}, {i: c for i, c in enumerate(sorted(set(seq)))}
+    ids = {c: i for i, c in names.items()}
+    return [smooth_rows(make_rows(f, source, names, [[0, 0, 1, 1]], [ids[c]], [0.9], [tid]),
+                        history, n)[0]["class_name"] for f, c in enumerate(seq)]
+
+
+def test_smooth_rows_suppresses_single_frame_flicker():
+    assert _tracked(["red"] * 4 + ["yellow"] + ["red"] * 4, n=5) == ["red"] * 9
+
+
+def test_smooth_rows_lasting_change_within_half_n():
+    out = _tracked(["red"] * 5 + ["green"] * 5, n=5)
+    assert out[5:] == ["red", "red", "green", "green", "green"]   # switches after ceil(5/2) = 3 frames
+
+
+def test_smooth_rows_tie_takes_latest():
+    assert _tracked(["red", "red", "green", "green"], n=4)[-1] == "green"
+
+
+def test_smooth_rows_keys_by_source():
+    history = {}
+    for f in range(3):
+        smooth_rows(make_rows(f, "light", NAMES, [[0, 0, 1, 1]], [0], [0.9], [5]), history, 5)
+    sign_row = smooth_rows(make_rows(3, "sign", {0: "stop"}, [[0, 0, 1, 1]], [0], [0.9], [5]), history, 5)[0]
+    assert sign_row["class_name"] == "stop"   # same id, other model: its own history
+
+
+def test_smooth_rows_ignores_untracked():
+    rows = make_rows(0, "light", NAMES, [[0, 0, 1, 1]], [1], [0.9])
+    assert smooth_rows(rows, {}, 5)[0]["class_name"] == rows[0]["class_raw"] == "yellow"
+
+
+def test_smooth_rows_n1_is_identity():
+    seq = ["red", "yellow", "red", "green"]
+    assert _tracked(seq, n=1) == seq
+
+
+def test_smooth_rows_keeps_raw_class():
+    history, out = {}, None
+    for f, c in enumerate([0, 0, 0, 1]):   # red, red, red, yellow
+        out = smooth_rows(make_rows(f, "light", NAMES, [[0, 0, 1, 1]], [c], [0.9], [5]), history, 5)[0]
+    assert (out["class_name"], out["class_raw"]) == ("red", "yellow")
 
 
 def test_zip_frames_to_video_numeric_order():
@@ -139,6 +185,16 @@ def test_zip_frames_to_video_removes_output_on_error():
         for _ in range(20):   # a leftover ffmpeg would write a truncated file within this time
             assert not out.exists(), "a truncated video was left behind"
             time.sleep(0.1)
+
+
+
+# ---- video_processing.py ----
+
+def test_write_tracker_cfg_sets_buffer():
+    from video_processing import write_tracker_cfg   # imported here: needs ultralytics, the others don't
+    with tempfile.TemporaryDirectory() as d:
+        text = write_tracker_cfg(Path(d), 15).read_text()
+        assert "track_buffer: 15" in text and "tracker_type: bytetrack" in text
 
 
 if __name__ == "__main__":
