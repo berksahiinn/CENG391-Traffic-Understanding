@@ -69,7 +69,7 @@ python src/video_pipeline/video_info.py --video datasets/videos/sample_drive.mp4
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --baseline --name baseline_detect
 ```
 
-Weights go in `models/` (ignored by git): `lights_v3.pt` (final light model, YOLO11s) from Person 1's [Drive link](https://drive.google.com/file/d/1nqtzSbwD9OeRZwJyv2HSttIMn2tFxxsF/view), `traffic_signs_y11n_1280.pt` from the GitHub Release `signs-y11n-1280-v1`. The earlier runs (`finetuned_track`, `bosch_test_*`) used the first light model, `traffic_lights_y11n_1280_best.pt` ([Drive link](https://drive.google.com/file/d/1XzQtAnm4rvAYFkEH2tfSxi2aus6NLnha/view?usp=sharing)); each `run_info.txt` names its weights.
+Weights go in `models/` (ignored by git): `lights_v3.pt` (final light model, YOLO11s) from Person 1's [Drive link](https://drive.google.com/file/d/1nqtzSbwD9OeRZwJyv2HSttIMn2tFxxsF/view), `traffic_signs_y11s_1280.pt` (final sign model, YOLO11s) from the GitHub Release `signs-y11s-1280-v1`. The earlier runs (`finetuned_track`, `bosch_test_*`) used the first models, `traffic_signs_y11n_1280.pt` (Release `signs-y11n-1280-v1`) and `traffic_lights_y11n_1280_best.pt` ([Drive link](https://drive.google.com/file/d/1XzQtAnm4rvAYFkEH2tfSxi2aus6NLnha/view?usp=sharing)); each `run_info.txt` names its weights.
 
 OpenCV writes `annotated.mp4` with the mp4v codec (about 50 MB for 20 s, and browsers cannot play it), so it is not in git. The committed copy is made with:
 
@@ -132,7 +132,7 @@ Results (`results/video_pipeline/bosch_test_detect/` and `bosch_test_track/`):
 
 ## Final models on both videos
 
-Light model v3 (YOLO11s), sign model `y11n_1280`, conf 0.25, imgsz 1280, MacBook M4. All tracking runs use `--smooth 5` (N fixed before looking at any result), so each CSV holds the unsmoothed class (`class_raw`) and the smoothed one (`class_name`).
+Final models: light v3 (YOLO11s) and sign `y11s_1280` (YOLO11s), conf 0.25, imgsz 1280, MacBook M4. All tracking runs use `--smooth 5` (N fixed before looking at any result), so each CSV holds the unsmoothed class (`class_raw`) and the smoothed one (`class_name`).
 
 ```bash
 python src/video_pipeline/video_processing.py --video datasets/videos/sample_drive.mp4 --name krakow_final_detect
@@ -144,17 +144,19 @@ python src/video_pipeline/video_processing.py --video datasets/videos/bosch_test
 
 | Run | Track buffer | Rows (light / sign) | Light tracks (≥ 15 rows) | Longest light track | Light class changes, raw → smoothed | FPS |
 |---|---|---|---|---|---|---|
-| `krakow_final_detect` | – | 98 / 380 | – | – | – | 12.6 |
-| `krakow_final_track` | 30 frames = 1 s | 3 / 325 | 2 (0) | 2 | 0 → 0 | 12.3 |
-| `bosch_v3_detect` | – | 13,721 / 389 | – | – | – | 10.9 |
-| `bosch_v3_track_buf30` | 30 frames = 2 s | 10,945 / 217 | 197 (72) | 699 | 33 → 26 | 11.3 |
-| `bosch_v3_track` | 15 frames = 1 s | 10,935 / 217 | 205 (76) | 699 | 32 → 25 | 9.4 |
+| `krakow_final_detect` | – | 98 / 437 | – | – | – | 10.8 |
+| `krakow_final_track` | 30 frames = 1 s | 3 / 403 | 2 (0) | 2 | 0 → 0 | 10.6 |
+| `bosch_v3_detect` | – | 13,721 / 354 | – | – | – | 6.2 |
+| `bosch_v3_track_buf30` | 30 frames = 2 s | 10,945 / 231 | 197 (72) | 699 | 33 → 26 | 4.9 |
+| `bosch_v3_track` | 15 frames = 1 s | 10,935 / 229 | 205 (76) | 699 | 32 → 25 | 5.2 |
 
 - **Track buffer.** With one second instead of two, Bosch gets 8 more light tracks (205 vs 197): a light that is missed for 1–2 s now comes back with a new id. Rows change by only 10 of about 11,000, so the buffer hardly changes what is detected.
 - **Smoothing.** On Bosch, majority vote over 5 frames removes 7 of 32 colour changes inside light tracks (one-second buffer run). Whether the removed changes were errors and the remaining ones are real is measured against the labels by Person 1 and Person 4.
-- **Signs on Bosch.** The Bosch sequence has no sign labels and US signs differ from the six European classes, so the 389 sign rows are not scored.
+- **Signs on Bosch.** The Bosch sequence has no sign labels and US signs differ from the six European classes, so the 354 sign rows are not scored.
 - **Kraków lights.** v3 makes 2 short light tracks (3 rows), so European lights are still mostly missed (domain gap, see above).
-- **Speed.** FPS includes decoding, both models, tracking, drawing and writing; v3 (YOLO11s) is slower than the first light model (19.7 FPS on the Kraków tracking run before). The three Bosch runs ran one after another on the same machine, so their FPS varies a little with machine load.
+- **Sign model and light results.** The light rows (boxes, classes, smoothed classes) are identical to the earlier runs with the `y11n_1280` sign model. Only the light track id numbers differ, because in Ultralytics the two trackers share one id counter.
+- **Kraków signs.** With the YOLO11s sign model the tracking run keeps 403 sign rows in 4 tracks (longest 214 rows); the YOLO11n model gave 325 rows in 8 tracks.
+- **Speed.** FPS includes decoding, both models, tracking, drawing and writing. Both final models are YOLO11s, so the pipeline is slower than with the first models (19.7 FPS on the Kraków tracking run before). The Bosch runs shared the machine with other work, so their FPS is not a speed measurement; Person 4's `speed.py` numbers are.
 
 Statistics per track run (rows grouped by `(source, track_id)`; a class change is a frame where the class differs from the previous row of the same track):
 
