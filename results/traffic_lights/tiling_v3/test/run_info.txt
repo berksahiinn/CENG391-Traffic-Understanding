@@ -1,0 +1,3 @@
+weights=datasets/weights/lights_v3.pt split=test frames=8334 GT=13486 device=mps imgsz=1280 conf=0.25
+grid=2x2 overlap=0.1 tiles=[(0, 0, 704, 397), (576, 0, 704, 397), (0, 323, 704, 397), (576, 323, 704, 397)] edge_drop=2.0px merge=greedy class-agnostic IoS>=0.5
+time per frame (model + merge, image reading excluded): normal 54.6 ms, tiled 245.8 ms (4.5x)
