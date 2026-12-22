@@ -75,6 +75,7 @@ Experiments on val (model selection, test not used):
 - **No horizontal flip** (`train_y11n_1280_noflip100/`): same recall as YOLO11n, 25 more false positives (mostly stop). Flip kept.
 - **SAHI tiling** with YOLO11n (`tiling_y11n_1280/`, `09_tiling_sahi.py`): recall 0.626 -> 0.866 (below 10 px: 0.143 -> 0.814), but false positives 64 -> 148 and 6.8x slower. It only helps high-resolution photos, not 1280x720 video, so it is not used in the final system.
 - **YOLO11s**: P 0.738, R 0.728 vs YOLO11n 0.754 / 0.626. Chosen as final.
+- **Extra class `other_sign`** with YOLO11n (`train_y11n_1280_other/`, `error_analysis_y11n_1280_other/`): every non-target MTSD sign labelled as class 6, only our 6 classes scored. Speed_limit false positives 37 -> 26, but in total P 0.729, R 0.585 (TP 183, FP 68) vs 0.754 / 0.626 (TP 196, FP 64), and false positives on unused signs did not drop (39 of 64 vs 36 of 57). Not adopted.
 
 - **Stop class compared with the COCO-pretrained baseline** (YOLO11n, val, conf 0.25, IoU 0.5). P went from 0.302 to 0.815 and R from 0.432 to 0.595.
 - **Error analysis of YOLO11n on val** (`results/traffic_signs/error_analysis_y11n_1280/`):
@@ -102,3 +103,4 @@ Run them from the repo root with the venv active. Data lives outside the repo in
 | `07_error_analysis.py --run y11n_1280` | Confusion matrix at conf 0.25, false positive and miss analysis |
 | `08_export_handover.py --run y11s_1280` | Model copy for the release, split lists, GT CSVs, sample predictions |
 | `09_tiling_sahi.py --run y11n_1280` | Normal vs SAHI tiled inference on val: recall by size, false positives, time per image |
+| `10_make_other_sign_dataset.py` | Build `C:\data\signs_yolo_other` (6 classes + `other_sign`); train and evaluate it with `--data C:\data\signs_yolo_other\data.yaml` in 05 and 06 |

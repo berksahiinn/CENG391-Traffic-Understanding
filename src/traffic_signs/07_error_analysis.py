@@ -14,6 +14,10 @@ What this script does:
   3) Missed signs are listed with their size at model input.
   4) Saves example crops of each error type.
 
+For a model with extra classes (y11n_1280_other has class 6 'other_sign'), predictions of the
+extra classes are dropped before matching, the same rule as 06_evaluate.py. Ground truth is
+always the 6-class dataset.
+
 Usage (repo root, venv active):
   python src/traffic_signs/07_error_analysis.py --run y11n_1280
 
@@ -121,6 +125,8 @@ def main():
         boxes = r.boxes.xyxy.cpu().numpy()[order]
         classes = r.boxes.cls.cpu().numpy().astype(int)[order]
         conf = conf[order]
+        keep = classes < len(NAMES)                  # drop extra classes (e.g. other_sign), as in 06
+        boxes, classes, conf = boxes[keep], classes[keep], conf[keep]
         mtsd = None
 
         used = np.zeros(len(gt), bool)
