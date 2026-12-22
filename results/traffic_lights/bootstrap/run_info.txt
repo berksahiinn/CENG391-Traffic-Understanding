@@ -1,0 +1,1 @@
+n_boot=2000 block_val=20 block_test=50 seed=0 conf=0.25 IoU=0.5 (team evaluation)
