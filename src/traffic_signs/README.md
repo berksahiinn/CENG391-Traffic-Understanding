@@ -71,6 +71,8 @@ Test split (218 images, 323 boxes), conf 0.25 and IoU 0.5 for P and R:
 
 mAP is computed by ultralytics over all confidences. Recall by size uses box height at model input.
 
+Uncertainty (`results/traffic_signs/bootstrap/`, `11_bootstrap_ci.py`, 95% bootstrap CI over test images): YOLO11s R 0.718 [0.669, 0.773], P 0.676 [0.630, 0.726]. YOLO11s minus YOLO11n: recall +0.090 [+0.047, +0.135] and F1 +0.049 [+0.012, +0.088] (both clearly above 0), precision +0.009 [-0.039, +0.059] (no clear difference). Per-class intervals are wide because of few boxes per class.
+
 Experiments on val (model selection, test not used):
 - **No horizontal flip** (`train_y11n_1280_noflip100/`): same recall as YOLO11n, 25 more false positives (mostly stop). Flip kept.
 - **SAHI tiling** with YOLO11n (`tiling_y11n_1280/`, `09_tiling_sahi.py`): recall 0.626 -> 0.866 (below 10 px: 0.143 -> 0.814), but false positives 64 -> 148 and 6.8x slower. It only helps high-resolution photos, not 1280x720 video, so it is not used in the final system.
@@ -104,3 +106,4 @@ Run them from the repo root with the venv active. Data lives outside the repo in
 | `08_export_handover.py --run y11s_1280` | Model copy for the release, split lists, GT CSVs, sample predictions |
 | `09_tiling_sahi.py --run y11n_1280` | Normal vs SAHI tiled inference on val: recall by size, false positives, time per image |
 | `10_make_other_sign_dataset.py` | Build `C:\data\signs_yolo_other` (6 classes + `other_sign`); train and evaluate it with `--data C:\data\signs_yolo_other\data.yaml` in 05 and 06 |
+| `11_bootstrap_ci.py --split test --runs y11n_1280 y11s_1280` | 95% bootstrap confidence intervals (per image, 2000 rounds) and paired differences between models, from the saved prediction CSVs |
