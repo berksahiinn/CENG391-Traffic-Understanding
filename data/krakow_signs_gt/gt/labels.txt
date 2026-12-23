@@ -1,0 +1,6 @@
+stop
+yield
+speed_limit
+no_entry
+priority_road
+no_parking
