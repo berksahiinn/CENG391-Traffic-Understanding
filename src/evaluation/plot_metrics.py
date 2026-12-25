@@ -131,5 +131,5 @@ if __name__ == "__main__":
         "recall_by_size")
     plot_common_size(
         [("size_min/lights_v3_test_png", "Traffic lights (Bosch test)", "#2a78d6"),
-         ("size_min/signs_test", "Traffic signs (MTSD test)", "#eb6834")],
+         ("size_min/signs_y11s_test", "Traffic signs (MTSD test)", "#eb6834")],
         "recall_by_common_size")
