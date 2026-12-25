@@ -1,0 +1,31 @@
+Val split, conf=0.25, IoU>=0.5
+Confusion matrix (rows true, cols predicted):
+                   stop    yield speed_li no_entry priority no_parki backgrou
+stop                 22        2        0        1        0        0       12
+yield                 0       30        0        0        0        0       18
+speed_limit           0        0       84        0        0        0       42
+no_entry              0        0        0       14        0        0       23
+priority_road         0        0        0        0       11        0        4
+no_parking            0        0        1        0        0       22       27
+background            7       10       25        6        6       10        0
+
+Correct: 183 | wrong class: 4 | false positives: 64 | missed: 126
+
+False positives on an unused MTSD sign: 39 / 64
+False positives on no annotated sign: 25 / 64
+Most frequent unused MTSD labels under false positives:
+    17  other-sign
+     7  regulatory--no-stopping
+     3  regulatory--no-u-turn
+     3  regulatory--no-pedestrians
+     2  regulatory--weight-limit
+     2  regulatory--no-bicycles
+     1  regulatory--no-left-turn
+     1  regulatory--stop
+     1  regulatory--no-heavy-goods-vehicles
+     1  regulatory--road-closed-to-vehicles
+
+Missed signs by size (height at model input):
+   10-20px  45
+   <10px    61
+   >=20px   20

@@ -7,6 +7,8 @@ Usage (from repo root, venv active):
     python src/traffic_signs/05_train_yolo.py --name y11n_1280 --epochs 100
   Same run without horizontal flip (only fliplr changes):
     python src/traffic_signs/05_train_yolo.py --name y11n_1280_noflip --epochs 100 --fliplr 0.0
+  Same run on the dataset with the extra class other_sign (made by 10_make_other_sign_dataset.py):
+    python src/traffic_signs/05_train_yolo.py --name y11n_1280_other --epochs 100 --patience 0 --data C:/data/signs_yolo_other/data.yaml
 
 Ultralytics writes weights and plots to runs/traffic_signs/<name>/ (ignored by git).
 This script also writes results/traffic_signs/train_<name>/run_info.txt with the
@@ -37,9 +39,10 @@ def main():
     p.add_argument("--workers", type=int, default=4, help="data loading processes")
     p.add_argument("--fliplr", type=float, default=0.5,
                    help="probability of a horizontal flip during training (0.0 = no flip)")
+    p.add_argument("--data", default=DATA_YAML, help="dataset yaml (default: the 6-class dataset)")
     args = p.parse_args()
 
-    hyp = dict(data=DATA_YAML, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
+    hyp = dict(data=args.data, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
                fraction=args.fraction, patience=args.patience, workers=args.workers, fliplr=args.fliplr,
                seed=42, deterministic=True, device=0 if torch.cuda.is_available() else "cpu",
                # Absolute path: a relative one gets nested under runs/detect/ by ultralytics

@@ -39,7 +39,7 @@ TRACKER = Path(ultralytics.__file__).parent / "cfg" / "trackers" / "bytetrack.ya
 # source name -> weights file. The source name ends up in the CSV "source" column.
 MODELS = {
     "light": "models/lights_v3.pt",                        # Person 1, final v3 (YOLO11s), Google Drive
-    "sign": "models/traffic_signs_y11n_1280.pt",          # Person 2, GitHub Release signs-y11n-1280-v1
+    "sign": "models/traffic_signs_y11s_1280.pt",          # Person 2, final YOLO11s, GitHub Release signs-y11s-1280-v1
 }
 BASELINE = {"coco": "yolo11n.pt"}   # downloaded automatically by Ultralytics
 BASELINE_CLASSES = [9, 11]          # COCO ids: 9 = traffic light, 11 = stop sign
@@ -47,9 +47,14 @@ BASELINE_CLASSES = [9, 11]          # COCO ids: 9 = traffic light, 11 = stop sig
 DEVICE = "mps" if torch.backends.mps.is_available() else 0 if torch.cuda.is_available() else "cpu"
 
 
-def load_models(baseline):
-    """Return {source name: YOLO model}. BASELINE when baseline is True, else MODELS."""
+def model_paths(baseline, sources=None):
+    """Return {source name: weights path}: BASELINE, or MODELS limited to `sources` (None = all)."""
     paths = BASELINE if baseline else MODELS
+    return {s: paths[s] for s in sources} if sources else paths
+
+
+def load_models(paths):
+    """Return {source name: YOLO model} for the {source name: weights path} dict from model_paths."""
     missing = [p for p in paths.values() if p != "yolo11n.pt" and not Path(p).exists()]
     if missing:
         raise FileNotFoundError(f"missing weights: {', '.join(missing)}. "
@@ -84,13 +89,15 @@ def detect(model, frame, track, classes, tracker=None):
                        persist=True, tracker=str(tracker), verbose=False)[0]
 
 
-def run(video, name, baseline, track, smooth=1, track_buffer=None):
+def run(video, name, baseline, track, smooth=1, track_buffer=None, sources=None):
     """Process the whole video and write the output files.
 
     smooth        class of each track = majority of its last `smooth` frames (1 = off)
     track_buffer  frames a lost track is kept; None = one second of this video
+    sources       model names to run, e.g. ["light"]; None = all of MODELS
     """
-    models = load_models(baseline)  # fails before any output is created
+    paths = model_paths(baseline, sources)
+    models = load_models(paths)  # fails before any output is created
     classes = BASELINE_CLASSES if baseline else None
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
@@ -136,7 +143,7 @@ def run(video, name, baseline, track, smooth=1, track_buffer=None):
     writer.release()  # without release() the mp4 is left unplayable
 
     info = [f"video: {video}",
-            f"weights: {', '.join(f'{s}={p}' for s, p in (BASELINE if baseline else MODELS).items())}",
+            f"weights: {', '.join(f'{s}={p}' for s, p in paths.items())}",
             f"imgsz: {IMGSZ}  conf: {CONF}  track: {track}"
             + (f"  (ByteTrack, tracked at conf {TRACK_CONF}, output filtered at {CONF},"
                f" track_buffer {track_buffer} frames = {track_buffer / fps:.2f} s)" if track else ""),
@@ -157,6 +164,8 @@ def main():
     parser.add_argument("--video", required=True, help="path to the input video")
     parser.add_argument("--name", required=True, help="output folder under results/video_pipeline/")
     parser.add_argument("--baseline", action="store_true", help="use the COCO model instead of the fine-tuned ones")
+    parser.add_argument("--sources", nargs="+", choices=list(MODELS), default=None,
+                        help="run only these fine-tuned models, e.g. --sources light (default: all)")
     parser.add_argument("--track", action="store_true", help="turn ByteTrack on")
     parser.add_argument("--smooth", type=int, default=1,
                         help="majority vote over the last N classes of each track (default 1 = off)")
@@ -167,7 +176,9 @@ def main():
         parser.error("--smooth and --track-buffer must be at least 1")
     if args.smooth > 1 and not args.track:
         parser.error("--smooth needs --track (smoothing works per track id)")
-    run(args.video, args.name, args.baseline, args.track, args.smooth, args.track_buffer)
+    if args.sources and args.baseline:
+        parser.error("--sources selects fine-tuned models; it cannot be used with --baseline")
+    run(args.video, args.name, args.baseline, args.track, args.smooth, args.track_buffer, args.sources)
 
 
 if __name__ == "__main__":

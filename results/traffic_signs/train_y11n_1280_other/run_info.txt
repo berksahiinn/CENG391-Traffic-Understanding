@@ -1,0 +1,26 @@
+Date: 2026-12-22 16:41
+Command: python src/traffic_signs/05_train_yolo.py --name y11n_1280_other --epochs 100 --patience 0 --data C:\data\signs_yolo_other\data.yaml
+Start weights: yolo11n.pt
+GPU: NVIDIA GeForce RTX 4060 Laptop GPU | Python 3.12.7 | torch 2.14.1+cu126 | ultralytics 8.4.208
+Hyperparameters (others are ultralytics defaults):
+  data: C:\data\signs_yolo_other\data.yaml
+  epochs: 100
+  imgsz: 1280
+  batch: 8
+  fraction: 1.0
+  patience: 0
+  workers: 4
+  fliplr: 0.5
+  seed: 42
+  deterministic: True
+  device: 0
+  project: C:\Users\berks\OneDrive\Desktop\CENG391-Traffic-Understanding\runs\traffic_signs
+  name: y11n_1280_other
+  exist_ok: True
+
+Notes (added after training):
+- 7 classes: the 6 target signs + class 6 'other_sign' (every non-target MTSD sign), dataset C:/data/signs_yolo_other built by 10_make_other_sign_dataset.py.
+- optimizer=auto chose AdamW lr=0.000909 (0.001 in the 6-class runs) because ultralytics derives lr from the number of classes. Side effect of adding the class, not a separate change.
+- best.pt (epoch 66) was selected by ultralytics fitness over all 7 classes, including other_sign.
+- 100 epochs in 1.274 h; epoch 34 took about 25 min instead of about 26 s (laptop probably paused or asleep), no effect on the results.
+- Evaluation (06_evaluate.py --splits val --data ...): only the 6 target classes are scored; other_sign predictions are ignored (1016 at conf 0.25 on val).

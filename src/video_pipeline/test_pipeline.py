@@ -197,6 +197,14 @@ def test_write_tracker_cfg_sets_buffer():
         assert "track_buffer: 15" in text and "tracker_type: bytetrack" in text
 
 
+
+def test_model_paths_selects_sources():
+    from video_processing import BASELINE, MODELS, model_paths
+    assert model_paths(False) == MODELS
+    assert model_paths(False, ["light"]) == {"light": MODELS["light"]}
+    assert model_paths(True) == BASELINE
+
+
 if __name__ == "__main__":
     failed = 0
     for test_name, test in list(globals().items()):

@@ -1,10 +1,10 @@
 video: datasets/videos/bosch_test.mp4
-weights: light=models/lights_v3.pt, sign=models/traffic_signs_y11n_1280.pt
+weights: light=models/lights_v3.pt, sign=models/traffic_signs_y11s_1280.pt
 imgsz: 1280  conf: 0.25  track: True  (ByteTrack, tracked at conf 0.1, output filtered at 0.25, track_buffer 30 frames = 2.00 s)
 smooth: 5  (class_name = majority of the track's last 5 classes, class_raw = detector class)
 device: mps
-frames: 8334  rows: 11162
-total_s: 737.5  end_to_end_fps: 11.3  (decode + all models + tracking + drawing + writing)
-mean_inference_ms[light]: 3.7
-mean_inference_ms[sign]: 3.6
+frames: 8334  rows: 11176
+total_s: 1712.0  end_to_end_fps: 4.9  (decode + all models + tracking + drawing + writing)
+mean_inference_ms[light]: 15.3
+mean_inference_ms[sign]: 14.9
 ultralytics: 8.4.123  torch: 2.14.1  opencv: 5.0.0

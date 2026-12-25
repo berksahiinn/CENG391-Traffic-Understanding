@@ -1,0 +1,27 @@
+Date: 2026-12-21 11:52
+Command: python src/traffic_signs/05_train_yolo.py --name y11s_1280 --model yolo11s.pt --epochs 100 --patience 0
+Start weights: yolo11s.pt
+GPU: NVIDIA GeForce RTX 4060 Laptop GPU | Python 3.12.7 | torch 2.14.1+cu126 | ultralytics 8.4.208
+Hyperparameters (others are ultralytics defaults):
+  data: C:\data\signs_yolo\data.yaml
+  epochs: 100
+  imgsz: 1280
+  batch: 8
+  fraction: 1.0
+  patience: 0
+  workers: 4
+  fliplr: 0.5
+  seed: 42
+  deterministic: True
+  device: 0
+  project: C:\Users\berks\OneDrive\Desktop\CENG391-Traffic-Understanding\runs\traffic_signs
+  name: y11s_1280
+  exist_ok: True
+
+Note (2026-12-21): the laptop shut down unexpectedly during epoch 69 (Windows event 41, last saved epoch 68).
+Training was resumed from last.pt with:
+  yolo train resume model=runs/traffic_signs/y11s_1280/weights/last.pt
+Epochs 69-100 ran in the resumed session (2.100 h). All settings were read from last.pt and are unchanged.
+GPU memory was about 8.3 GB of 8 GB, so Windows used shared system memory and epochs were slow (~2.5-3 min).
+Epoch 95 took 41 min (cause unknown, probably the laptop was paused or asleep); this affects time only, not results.
+Best epoch (ultralytics fitness): 75.

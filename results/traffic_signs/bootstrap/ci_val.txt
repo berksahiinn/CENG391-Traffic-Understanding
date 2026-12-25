@@ -1,0 +1,147 @@
+Split: val | images: 217 | bootstrap rounds: 2000 | seed: 0
+Resampling unit: image (with replacement). Matching: conf 0.25, IoU>=0.5, class-aware.
+Check: totals on the full set must equal 06_evaluate.py:
+  y11n_1280              TP 196  FP 64  GT 313
+  y11n_1280_noflip100    TP 195  FP 89  GT 313
+  y11s_1280              TP 228  FP 81  GT 313
+  y11n_1280_other        TP 183  FP 68  GT 313
+
+=== y11n_1280: value [95% CI] ===
+  all P                0.754  [0.703, 0.804]
+  all R                0.626  [0.565, 0.682]
+  all F1               0.684  [0.636, 0.728]
+  stop P               0.815  [0.643, 0.958]
+  stop R               0.595  [0.433, 0.750]
+  yield P              0.892  [0.789, 0.976]
+  yield R              0.688  [0.561, 0.804]
+  speed_limit P        0.692  [0.614, 0.764]
+  speed_limit R        0.659  [0.559, 0.750]
+  no_entry P           0.783  [0.579, 0.944]
+  no_entry R           0.486  [0.326, 0.632]
+  priority_road P      0.846  [0.600, 1.000]
+  priority_road R      0.733  [0.500, 0.938]
+  no_parking P         0.725  [0.579, 0.861]
+  no_parking R         0.580  [0.444, 0.727]
+  recall <10px         0.143  [0.067, 0.230]
+  recall 10-20px       0.655  [0.553, 0.750]
+  recall >=20px        0.857  [0.796, 0.910]
+
+=== y11n_1280_noflip100: value [95% CI] ===
+  all P                0.687  [0.637, 0.743]
+  all R                0.623  [0.558, 0.684]
+  all F1               0.653  [0.603, 0.700]
+  stop P               0.449  [0.309, 0.604]
+  stop R               0.595  [0.425, 0.763]
+  yield P              0.805  [0.677, 0.917]
+  yield R              0.688  [0.561, 0.809]
+  speed_limit P        0.744  [0.667, 0.820]
+  speed_limit R        0.690  [0.592, 0.778]
+  no_entry P           0.692  [0.474, 0.875]
+  no_entry R           0.486  [0.308, 0.654]
+  priority_road P      0.688  [0.438, 0.905]
+  priority_road R      0.733  [0.500, 0.938]
+  no_parking P         0.686  [0.522, 0.857]
+  no_parking R         0.480  [0.333, 0.627]
+  recall <10px         0.114  [0.048, 0.194]
+  recall 10-20px       0.645  [0.539, 0.750]
+  recall >=20px        0.872  [0.815, 0.925]
+
+=== y11s_1280: value [95% CI] ===
+  all P                0.738  [0.692, 0.784]
+  all R                0.728  [0.674, 0.782]
+  all F1               0.733  [0.692, 0.773]
+  stop P               0.737  [0.587, 0.879]
+  stop R               0.757  [0.605, 0.909]
+  yield P              0.947  [0.868, 1.000]
+  yield R              0.750  [0.633, 0.857]
+  speed_limit P        0.705  [0.630, 0.778]
+  speed_limit R        0.738  [0.648, 0.824]
+  no_entry P           0.794  [0.618, 0.939]
+  no_entry R           0.730  [0.564, 0.879]
+  priority_road P      0.722  [0.500, 0.923]
+  priority_road R      0.867  [0.667, 1.000]
+  no_parking P         0.633  [0.510, 0.750]
+  no_parking R         0.620  [0.481, 0.750]
+  recall <10px         0.286  [0.182, 0.392]
+  recall 10-20px       0.818  [0.736, 0.901]
+  recall >=20px        0.887  [0.833, 0.938]
+
+=== y11n_1280_other: value [95% CI] ===
+  all P                0.729  [0.674, 0.785]
+  all R                0.585  [0.519, 0.646]
+  all F1               0.649  [0.597, 0.698]
+  stop P               0.759  [0.586, 0.903]
+  stop R               0.595  [0.435, 0.769]
+  yield P              0.714  [0.564, 0.857]
+  yield R              0.625  [0.500, 0.750]
+  speed_limit P        0.764  [0.690, 0.838]
+  speed_limit R        0.667  [0.566, 0.758]
+  no_entry P           0.667  [0.435, 0.852]
+  no_entry R           0.378  [0.212, 0.536]
+  priority_road P      0.647  [0.400, 0.867]
+  priority_road R      0.733  [0.500, 0.938]
+  no_parking P         0.688  [0.514, 0.844]
+  no_parking R         0.440  [0.293, 0.600]
+  recall <10px         0.114  [0.041, 0.200]
+  recall 10-20px       0.582  [0.479, 0.688]
+  recall >=20px        0.835  [0.772, 0.894]
+
+=== difference y11n_1280_noflip100 - y11n_1280: value [95% CI]  (* = CI excludes 0) ===
+  all P                -0.067  [-0.120, -0.012] *
+  all R                -0.003  [-0.041, +0.034] 
+  all F1               -0.031  [-0.065, +0.004] 
+  stop P               -0.366  [-0.507, -0.212] *
+  stop R               +0.000  [-0.067, +0.083] 
+  yield P              -0.087  [-0.204, +0.010] 
+  yield R              +0.000  [-0.104, +0.089] 
+  speed_limit P        +0.052  [-0.010, +0.119] 
+  speed_limit R        +0.032  [-0.031, +0.093] 
+  no_entry P           -0.090  [-0.315, +0.128] 
+  no_entry R           +0.000  [-0.121, +0.103] 
+  priority_road P      -0.159  [-0.356, +0.000] 
+  priority_road R      +0.000  [+0.000, +0.000] 
+  no_parking P         -0.039  [-0.226, +0.151] 
+  no_parking R         -0.100  [-0.205, -0.017] *
+  recall <10px         -0.029  [-0.094, +0.028] 
+  recall 10-20px       -0.009  [-0.091, +0.069] 
+  recall >=20px        +0.015  [-0.037, +0.066] 
+
+=== difference y11s_1280 - y11n_1280: value [95% CI]  (* = CI excludes 0) ===
+  all P                -0.016  [-0.069, +0.037] 
+  all R                +0.102  [+0.062, +0.142] *
+  all F1               +0.049  [+0.011, +0.085] *
+  stop P               -0.078  [-0.233, +0.083] 
+  stop R               +0.162  [+0.024, +0.341] *
+  yield P              +0.055  [-0.037, +0.159] 
+  yield R              +0.062  [+0.000, +0.143] 
+  speed_limit P        +0.013  [-0.055, +0.083] 
+  speed_limit R        +0.079  [+0.018, +0.147] *
+  no_entry P           +0.012  [-0.144, +0.186] 
+  no_entry R           +0.243  [+0.125, +0.375] *
+  priority_road P      -0.124  [-0.308, +0.024] 
+  priority_road R      +0.133  [+0.000, +0.333] 
+  no_parking P         -0.092  [-0.257, +0.076] 
+  no_parking R         +0.040  [-0.059, +0.143] 
+  recall <10px         +0.143  [+0.041, +0.244] *
+  recall 10-20px       +0.164  [+0.087, +0.250] *
+  recall >=20px        +0.030  [-0.009, +0.071] 
+
+=== difference y11n_1280_other - y11n_1280: value [95% CI]  (* = CI excludes 0) ===
+  all P                -0.025  [-0.083, +0.031] 
+  all R                -0.042  [-0.085, +0.000] 
+  all F1               -0.035  [-0.076, +0.004] 
+  stop P               -0.056  [-0.180, +0.052] 
+  stop R               +0.000  [-0.096, +0.114] 
+  yield P              -0.178  [-0.335, -0.032] *
+  yield R              -0.062  [-0.140, +0.000] 
+  speed_limit P        +0.072  [+0.009, +0.140] *
+  speed_limit R        +0.008  [-0.058, +0.070] 
+  no_entry P           -0.116  [-0.357, +0.130] 
+  no_entry R           -0.108  [-0.261, +0.036] 
+  priority_road P      -0.199  [-0.500, +0.067] 
+  priority_road R      +0.000  [+0.000, +0.000] 
+  no_parking P         -0.037  [-0.224, +0.128] 
+  no_parking R         -0.140  [-0.265, -0.020] *
+  recall <10px         -0.029  [-0.116, +0.052] 
+  recall 10-20px       -0.073  [-0.165, +0.018] 
+  recall >=20px        -0.023  [-0.071, +0.024] 
