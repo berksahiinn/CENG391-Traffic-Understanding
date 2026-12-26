@@ -1,0 +1,11 @@
+Model: datasets/weights/lights_v1.pt (YOLO11n, Colab tl_runs/traffic_lights_y11n_1280_best.pt)
+Note: best.pt was selected on val, so val numbers are slightly optimistic; the test numbers (team protocol, conf 0.25) are the fair ones.
+Settings: ultralytics 8.4.208 model.val() defaults (conf 0.001, NMS IoU 0.7), device mps, JPEG val as in training
+
+=== val (ultralytics val, imgsz=1280) ===
+class               P      R  mAP50 mAP50-95
+all             0.679  0.503  0.533    0.293
+red             0.880  0.700  0.785    0.448
+yellow          0.703  0.446  0.447    0.220
+green           0.792  0.723  0.731    0.394
+off             0.344  0.143  0.170    0.110
