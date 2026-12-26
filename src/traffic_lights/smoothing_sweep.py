@@ -6,7 +6,8 @@ Check: the replay with N = 5 must give exactly the class_name column the pipelin
 N = 5 was fixed before the experiment; this sweep is a sensitivity analysis on the test video
 (Bosch has no separate validation video), not a way to choose N.
 Reported per N: class-aware P/R/F1 (team evaluation), recall per state, and class changes inside
-tracks (temporal stability: a track going red -> green -> red counts 2)."""
+tracks: all changes (a track going red -> green -> red counts 2; real light changes are included)
+and one-frame flickers (a class that lasts a single row of a track between two equal classes, A B A)."""
 import sys
 from pathlib import Path
 import pandas as pd
@@ -35,8 +36,14 @@ def replay(n):
 
 
 def class_changes(df):
+    """(all class changes inside tracks, one-frame flickers A B A)"""
     t = df[df["track_id"].notna()].sort_values("frame_index")
-    return int(sum((g["class_name"] != g["class_name"].shift()).sum() - 1 for _, g in t.groupby("track_id")))
+    changes = flickers = 0
+    for _, g in t.groupby("track_id"):
+        s = g["class_name"].tolist()
+        changes += sum(a != b for a, b in zip(s, s[1:]))
+        flickers += sum(s[i - 1] == s[i + 1] != s[i] for i in range(1, len(s) - 1))
+    return changes, flickers
 
 
 assert (replay(5) == d["class_name"]).all(), "replay with N=5 does not match the pipeline output"
@@ -51,7 +58,7 @@ for n in NS:
     s = summary(p, g)
     r = dict(N=n, **s, f1=2 * s["precision"] * s["recall"] / max(s["precision"] + s["recall"], 1e-9),
              rows_changed=int((light["class_name"] != light["class_raw"]).sum()),
-             track_class_changes=class_changes(light))
+             track_class_changes=class_changes(light)[0], one_frame_flickers=class_changes(light)[1])
     r.update({f"recall_{x.class_name}": x.recall for x in recall_by_class(g).itertuples()})
     rows.append(r)
 table = pd.DataFrame(rows)
