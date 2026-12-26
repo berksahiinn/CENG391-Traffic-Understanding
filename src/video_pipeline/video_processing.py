@@ -67,8 +67,11 @@ def load_models(paths):
 def machine():
     """Return the chip name for run_info.txt, e.g. "Apple M4 (Mac16,12)" or the CUDA GPU name."""
     if platform.system() == "Darwin":
-        out = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string", "hw.model"],
-                             capture_output=True, text=True).stdout.split("\n")
+        try:  # called after the whole video is processed, so it must never raise
+            out = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string", "hw.model"],
+                                 capture_output=True, text=True).stdout.split("\n")
+        except OSError:
+            out = [""]
         if out[0]:
             return f"{out[0]} ({out[1]})" if len(out) > 1 and out[1] else out[0]
     if torch.cuda.is_available():

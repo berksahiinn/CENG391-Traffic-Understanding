@@ -17,7 +17,7 @@ Driving video → Object detection (YOLO) → Classification (light state / sign
 
 ## How to run
 
-Tested on macOS (Apple M4, MPS) with Python 3.10. The pipeline uses an NVIDIA GPU (CUDA) when there is one, and otherwise runs on the CPU, which is much slower.
+Tested on macOS (Apple M4, MPS) with Python 3.10. The speed runs were also made on Linux with an RTX 4070 Laptop GPU. The pipeline picks Apple MPS, then an NVIDIA GPU (CUDA), and otherwise runs on the CPU, which is much slower.
 
 **1. Environment**
 
@@ -31,7 +31,7 @@ pip install -r requirements.txt
 
 On a Linux server without a display, OpenCV fails with `libGL.so.1: cannot open shared object file`; then run `pip uninstall -y opencv-python && pip install opencv-python-headless`.
 
-**2. Weights and demo clip** (not in git; the folders `models/` and `datasets/` are ignored)
+**2. Weights and demo clip** (not in git: `*.pt` files and the `datasets/` folder are ignored)
 
 ```bash
 mkdir -p models datasets/videos
