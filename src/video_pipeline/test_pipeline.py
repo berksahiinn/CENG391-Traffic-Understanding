@@ -205,6 +205,15 @@ def test_model_paths_selects_sources():
     assert model_paths(True) == BASELINE
 
 
+def test_machine_name():
+    import platform
+    from video_processing import machine
+    name = machine()
+    assert isinstance(name, str) and name
+    if platform.system() == "Darwin":
+        assert name.startswith("Apple"), name
+
+
 if __name__ == "__main__":
     failed = 0
     for test_name, test in list(globals().items()):
