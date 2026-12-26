@@ -169,6 +169,29 @@ for col in ["class_raw", "class_name"]:
     print(col, t[col].apply(lambda s: (s != s.shift()).iloc[1:].sum()).sum())
 ```
 
+## Degradation runs (Bosch, light model only)
+
+Person 4 made 8 copies of `bosch_test.mp4` with ffmpeg (all 8334 frames, same frame order, H.264 `-crf 18`): `reference` (only re-encoded, the baseline to compare against), `dark` (`eq=brightness=-0.25:contrast=0.8`), `dim` (`eq=brightness=-0.175:contrast=0.6`), `gamma06` / `gamma16` (`eq=gamma=0.6` / `1.6`), `blur15` / `blur30` (`gblur=sigma=1.5` / `3`) and `noise20` (`noise=alls=20:allf=t:all_seed=42`). These are simulated conditions, not real night or rain footage. Each copy was run with the final light model only and without tracking:
+
+```bash
+python src/video_pipeline/video_processing.py --video datasets/videos/degraded/bosch_test_dark.mp4 --sources light --name bosch_deg_dark
+```
+
+| Run | Light rows | Frames with a light |
+|---|---|---|
+| `bosch_deg_reference` | 13,596 | 6,853 |
+| `bosch_deg_dark` | 13,310 | 6,529 |
+| `bosch_deg_dim` | 13,543 | 6,818 |
+| `bosch_deg_gamma06` | 14,824 | 6,908 |
+| `bosch_deg_gamma16` | 11,985 | 6,715 |
+| `bosch_deg_blur15` | 10,789 | 6,278 |
+| `bosch_deg_blur30` | 7,207 | 4,607 |
+| `bosch_deg_noise20` | 342 | 320 |
+
+- `bosch_deg_reference` keeps 13,596 light rows against 13,721 in `bosch_v3_detect` on the original file, so re-encoding alone changes about 1% of the rows. That is why the degraded copies are compared with `reference`, not with the original.
+- These are raw counts. Precision and recall against the labels are computed by Person 4 with `evaluation.py`.
+- The FPS in these `run_info.txt` files is not a speed number: the Mac was busy with other work during these runs.
+
 ## Integration plan
 
 How the two detection modules are called and combined (code: `video_processing.py`):
