@@ -18,7 +18,9 @@ Outputs (results/video_pipeline/<name>/):
 """
 import argparse
 import csv
+import platform
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -60,6 +62,21 @@ def load_models(paths):
         raise FileNotFoundError(f"missing weights: {', '.join(missing)}. "
                                 "See src/video_pipeline/README.md, section 'How to run'.")
     return {source: YOLO(path) for source, path in paths.items()}
+
+
+def machine():
+    """Return the chip name for run_info.txt, e.g. "Apple M4 (Mac16,12)" or the CUDA GPU name."""
+    if platform.system() == "Darwin":
+        try:  # called after the whole video is processed, so it must never raise
+            out = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string", "hw.model"],
+                                 capture_output=True, text=True).stdout.split("\n")
+        except OSError:
+            out = [""]
+        if out[0]:
+            return f"{out[0]} ({out[1]})" if len(out) > 1 and out[1] else out[0]
+    if torch.cuda.is_available():
+        return torch.cuda.get_device_name(0)
+    return platform.processor() or platform.machine() or "unknown"
 
 
 def write_tracker_cfg(out_dir, track_buffer):
@@ -149,7 +166,7 @@ def run(video, name, baseline, track, smooth=1, track_buffer=None, sources=None)
                f" track_buffer {track_buffer} frames = {track_buffer / fps:.2f} s)" if track else ""),
             f"smooth: {smooth}  (class_name = majority of the track's last {smooth} classes,"
             " class_raw = detector class)",
-            f"device: {DEVICE}",
+            f"device: {DEVICE}  machine: {machine()}",
             f"frames: {frame_index}  rows: {n_rows}",
             f"total_s: {seconds:.1f}  end_to_end_fps: {frame_index / seconds:.1f}"
             "  (decode + all models + tracking + drawing + writing)",

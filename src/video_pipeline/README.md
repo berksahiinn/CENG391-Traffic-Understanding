@@ -142,21 +142,24 @@ python src/video_pipeline/video_processing.py --video datasets/videos/bosch_test
 python src/video_pipeline/video_processing.py --video datasets/videos/bosch_test.mp4 --track --smooth 5 --name bosch_v3_track
 ```
 
-| Run | Track buffer | Rows (light / sign) | Light tracks (≥ 15 rows) | Longest light track | Light class changes, raw → smoothed | FPS |
-|---|---|---|---|---|---|---|
-| `krakow_final_detect` | – | 98 / 437 | – | – | – | 10.8 |
-| `krakow_final_track` | 30 frames = 1 s | 3 / 403 | 2 (0) | 2 | 0 → 0 | 10.6 |
-| `bosch_v3_detect` | – | 13,721 / 354 | – | – | – | 6.2 |
-| `bosch_v3_track_buf30` | 30 frames = 2 s | 10,945 / 231 | 197 (72) | 699 | 33 → 26 | 4.9 |
-| `bosch_v3_track` | 15 frames = 1 s | 10,935 / 229 | 205 (76) | 699 | 32 → 25 | 5.2 |
+| Run | Track buffer | Rows (light / sign) | Light tracks (≥ 15 rows) | Longest light track | Light class changes, raw → smoothed | FPS M4 | FPS RTX 4070 |
+|---|---|---|---|---|---|---|---|
+| `krakow_final_detect` | – | 98 / 437 | – | – | – | 10.8 | 36.3 |
+| `krakow_final_track` | 30 frames = 1 s | 3 / 403 | 2 (0) | 2 | 0 → 0 | 10.6 | 35.3 |
+| `bosch_v3_detect` | – | 13,721 / 354 | – | – | – | 6.2 | 39.4 |
+| `bosch_v3_track_buf30` | 30 frames = 2 s | 10,945 / 231 | 197 (72) | 699 | 33 → 26 | 4.9 | – |
+| `bosch_v3_track` | 15 frames = 1 s | 10,935 / 229 | 205 (76) | 699 | 32 → 25 | 5.2 | 38.0 |
 
 - **Track buffer.** With one second instead of two, Bosch gets 8 more light tracks (205 vs 197): a light that is missed for 1–2 s now comes back with a new id. Rows change by only 10 of about 11,000, so the buffer hardly changes what is detected.
-- **Smoothing.** On Bosch, majority vote over 5 frames removes 7 of 32 colour changes inside light tracks (one-second buffer run). Whether the removed changes were errors and the remaining ones are real is measured against the labels by Person 1 and Person 4.
+- **Smoothing.** On Bosch, majority vote over 5 frames removes 7 of the 32 colour changes inside light tracks (one-second buffer run). The 32 and 25 count every colour change; one-frame flicker (A → B → A on consecutive rows of a track) goes from 4 to 0. Whether the removed changes were errors and the remaining ones are real is measured against the labels by Person 1 and Person 4.
 - **Signs on Bosch.** The Bosch sequence has no sign labels and US signs differ from the six European classes, so the 354 sign rows are not scored.
 - **Kraków lights.** v3 makes 2 short light tracks (3 rows), so European lights are still mostly missed (domain gap, see above).
 - **Sign model and light results.** The light rows (boxes, classes, smoothed classes) are identical to the earlier runs with the `y11n_1280` sign model. Only the light track id numbers differ, because in Ultralytics the two trackers share one id counter.
 - **Kraków signs.** With the YOLO11s sign model the tracking run keeps 403 sign rows in 4 tracks (longest 214 rows); the YOLO11n model gave 325 rows in 8 tracks.
-- **Speed.** FPS includes decoding, both models, tracking, drawing and writing. Both final models are YOLO11s, so the pipeline is slower than with the first models (19.7 FPS on the Kraków tracking run before). The Bosch runs shared the machine with other work, so their FPS is not a speed measurement; Person 4's `speed.py` numbers are.
+- **Speed.** FPS is end to end: decoding, both models, tracking, drawing and writing the video and CSV. Two machines:
+  - **RTX 4070 Laptop GPU** (Linux, CUDA, nothing else running; `speed_rtx4070/` holds the four `run_info.txt` files): 36.3 / 35.3 FPS on Kraków and 39.4 / 38.0 FPS on Bosch (detect / track). This is the speed number. The two models take about 15 ms (2 × 7.7 ms, `mean_inference_ms`) of the roughly 26 ms per frame; the rest is decoding, tracking, drawing and writing. CUDA gives slightly different boxes from MPS (0.2–1.6% more rows), so the committed CSVs stay the M4 ones and these runs are used only for speed.
+  - **MacBook Air M4** (`Mac16,12`, MPS, no fan): 10.8 / 10.6 FPS on the 20-second Kraków clip. The Bosch runs (6.2 / 5.2) take 22–26 minutes; on a fanless laptop with other apps open they slow down, so they are not a controlled measurement. With the first models (YOLO11n) the same pipeline ran at 18.1–20.2 FPS; both final models are YOLO11s, about 3 times the computation.
+  - Person 4's `speed.py` measures the models alone, without decoding, drawing and writing, so its numbers are higher.
 
 Statistics per track run (rows grouped by `(source, track_id)`; a class change is a frame where the class differs from the previous row of the same track):
 
@@ -168,6 +171,63 @@ n = t.size(); print(len(n), (n >= 15).sum(), n.max())
 for col in ["class_raw", "class_name"]:
     print(col, t[col].apply(lambda s: (s != s.shift()).iloc[1:].sum()).sum())
 ```
+
+## Final videos and frames for the report
+
+The final processed videos are the tracking runs with smoothing (`--track --smooth 5`, run (c) of the plan). H.264 versions (`-crf 28`) are in the repo:
+
+- `krakow_final_track/annotated_small.mp4`: the whole 20-second Kraków clip.
+- `bosch_v3_track/annotated_excerpt.mp4`: one minute of Bosch, frames 6000–6899. It is a 60-second window with the most light colour changes after smoothing (8; 14 before smoothing) and 12 light tracks of at least 15 rows.
+
+The full-length videos (Kraków 20 s, Bosch 9 min 16 s, `-crf 23`) are on Google Drive; the link is in the final report. Commands:
+
+```bash
+ffmpeg -i results/video_pipeline/krakow_final_track/annotated.mp4 -c:v libx264 -crf 28 -pix_fmt yuv420p -movflags +faststart results/video_pipeline/krakow_final_track/annotated_small.mp4
+ffmpeg -i results/video_pipeline/bosch_v3_track/annotated.mp4 -vf "select=between(n\,6000\,6899),setpts=N/15/TB" -r 15 -c:v libx264 -crf 28 -pix_fmt yuv420p -movflags +faststart results/video_pipeline/bosch_v3_track/annotated_excerpt.mp4
+```
+
+Frames in `final_frames/` (taken from `annotated.mp4` with `ffmpeg -vf "select=eq(n\,N)" -frames:v 1`; labels show class, track id and confidence):
+
+- `krakow_f0150_yield.png`: the yield sign, track 17, about 22 px wide.
+- `krakow_f0450_no_entry.png` and `krakow_f0450_no_entry_zoom4x.png`: the 11-pixel no_entry sign, track 84, full frame and a 4× crop.
+- `bosch_f6010_red_to_green.png`: two lights (tracks 2071, 2094) switch to green on this frame after smoothing; the detector saw green from frame 6008 (both lights were missed on 6007).
+- `bosch_f6070_lights.png`: three lights with ids, in two states (green 2071 and 2094, red 2125).
+
+Table 12 (final). (a) no tracking, (b) tracking, (c) tracking + `--smooth 5`. (b) and (c) are the same run: smoothing changes only `class_name`, so boxes, tracks and FPS are the same, and (b) is read from `class_raw`. Tracks count every confirmed `(source, track_id)`, lights and signs.
+
+| Video | Run | Boxes | Tracks | Light colour changes | FPS M4 | FPS RTX 4070 |
+|---|---|---|---|---|---|---|
+| Kraków | (a) `krakow_final_detect` | 535 | – | – | 10.8 | 36.3 |
+| Kraków | (b) `krakow_final_track`, `class_raw` | 406 | 6 | 0 | 10.6 | 35.3 |
+| Kraków | (c) `krakow_final_track` | 406 | 6 | 0 | 10.6 | 35.3 |
+| Bosch | (a) `bosch_v3_detect` | 14,075 | – | – | 6.2* | 39.4 |
+| Bosch | (b) `bosch_v3_track`, `class_raw` | 11,164 | 228 | 32 | 5.2* | 38.0 |
+| Bosch | (c) `bosch_v3_track` | 11,164 | 228 | 25 | 5.2* | 38.0 |
+
+\* Not a controlled measurement (a 22–26-minute run on the fanless MacBook Air with other apps open); see *Speed* above. The RTX 4070 column is the speed number.
+
+## Degradation runs (Bosch, light model only)
+
+Person 4 made 8 copies of `bosch_test.mp4` with ffmpeg (all 8334 frames, same frame order, H.264 `-crf 18`): `reference` (only re-encoded, the baseline to compare against), `dark` (`eq=brightness=-0.25:contrast=0.8`), `dim` (`eq=brightness=-0.175:contrast=0.6`), `gamma06` / `gamma16` (`eq=gamma=0.6` / `1.6`), `blur15` / `blur30` (`gblur=sigma=1.5` / `3`) and `noise20` (`noise=alls=20:allf=t:all_seed=42`). These are simulated conditions, not real night or rain footage. Each copy was run with the final light model only and without tracking:
+
+```bash
+python src/video_pipeline/video_processing.py --video datasets/videos/degraded/bosch_test_dark.mp4 --sources light --name bosch_deg_dark
+```
+
+| Run | Light rows | Frames with a light |
+|---|---|---|
+| `bosch_deg_reference` | 13,596 | 6,853 |
+| `bosch_deg_dark` | 13,310 | 6,529 |
+| `bosch_deg_dim` | 13,543 | 6,818 |
+| `bosch_deg_gamma06` | 14,824 | 6,908 |
+| `bosch_deg_gamma16` | 11,985 | 6,715 |
+| `bosch_deg_blur15` | 10,789 | 6,278 |
+| `bosch_deg_blur30` | 7,207 | 4,607 |
+| `bosch_deg_noise20` | 342 | 320 |
+
+- `bosch_deg_reference` keeps 13,596 light rows against 13,721 in `bosch_v3_detect` on the original file, so re-encoding alone changes about 1% of the rows. That is why the degraded copies are compared with `reference`, not with the original.
+- These are raw counts. Precision and recall against the labels are computed by Person 4 with `evaluation.py`.
+- The FPS in these `run_info.txt` files is not a speed number: the Mac was busy with other work during these runs.
 
 ## Integration plan
 

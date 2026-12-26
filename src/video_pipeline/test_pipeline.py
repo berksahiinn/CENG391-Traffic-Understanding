@@ -205,6 +205,24 @@ def test_model_paths_selects_sources():
     assert model_paths(True) == BASELINE
 
 
+def test_machine_name():
+    import platform
+    from video_processing import machine
+    name = machine()
+    assert isinstance(name, str) and name
+    if platform.system() == "Darwin":
+        assert name.startswith("Apple"), name
+
+
+def test_machine_name_without_sysctl():
+    import video_processing
+    from unittest import mock
+    with mock.patch.object(video_processing.platform, "system", return_value="Darwin"), \
+         mock.patch.object(video_processing.subprocess, "run", side_effect=FileNotFoundError("sysctl")):
+        name = video_processing.machine()  # must not crash after a long run
+    assert isinstance(name, str) and name
+
+
 if __name__ == "__main__":
     failed = 0
     for test_name, test in list(globals().items()):

@@ -1,0 +1,10 @@
+video: datasets/videos/sample_drive.mp4
+weights: light=models/lights_v3.pt, sign=models/traffic_signs_y11s_1280.pt
+imgsz: 1280  conf: 0.25  track: True  (ByteTrack, tracked at conf 0.1, output filtered at 0.25, track_buffer 30 frames = 1.00 s)
+smooth: 5  (class_name = majority of the track's last 5 classes, class_raw = detector class)
+device: 0  machine: NVIDIA GeForce RTX 4070 Laptop GPU
+frames: 600  rows: 409
+total_s: 17.0  end_to_end_fps: 35.3  (decode + all models + tracking + drawing + writing)
+mean_inference_ms[light]: 7.7
+mean_inference_ms[sign]: 7.7
+ultralytics: 8.4.123  torch: 2.14.1+cu130  opencv: 5.1.0
