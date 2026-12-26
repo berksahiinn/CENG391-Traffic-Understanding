@@ -4,6 +4,11 @@ Owner: Person 4. This file fixes **what** we measure, **on which data**, and **h
 number in the report can be reproduced with one command. Status labels: **DONE** (measured, in
 `results/metrics/`), **PARTIAL**, **PLANNED** (not done yet, must be written as planned in the report).
 
+**Final models (team decision, chosen on val only):** traffic lights **v3 = YOLO11s** (`lights_v3.pt`),
+traffic signs **YOLO11s** (`traffic_signs_y11s_1280.pt`), both imgsz 1280, conf 0.25. Their results are in
+**section 5A**. Sections 5 (first part) and 6 (first table) keep the first models (YOLO11n) used in the
+progress report, for comparison.
+
 ## 1. Questions and metrics
 
 The course brief asks the system to "report detection/classification performance and speed" and to
@@ -14,8 +19,8 @@ handle distance/scale, temporal consistency, and small or partially occluded obj
 | 1 | Are objects found? | Precision, Recall (class-agnostic), mAP50 | GT boxes + predictions | DONE (mAP50 from Ultralytics) |
 | 2 | Is the light state / sign type correct? | Class-aware P/R, confusion matrix, classification accuracy, per-class recall | GT class of matched boxes | DONE |
 | 3 | How fast is it? | Latency (ms/frame) and FPS, model-only and end-to-end | Timestamps on one machine | DONE (Apple M3 Pro, see 6) |
-| 4 | Small / far / occluded / dark / blurred objects? | Recall per size bin; recall occluded vs. not; recall under synthetic degradations | Box sizes, occlusion flag, images | PARTIAL (size bins DONE for lights and signs; occlusion DONE for lights on the Bosch test sequence; degradations PLANNED) |
-| 5 | Is tracking temporally consistent? | Effect of tracking on P/R against labels; proxy measures (see 7) | Tracker output on labelled video | DONE for lights (tracking vs. no tracking on the Bosch test sequence; track lengths and colour changes from Person 3, recounted by Person 4). Identity metrics impossible: no track ids in the labels |
+| 4 | Small / far / occluded / dark / blurred objects? | Recall per size bin; recall occluded vs. not; recall under synthetic degradations | Box sizes, occlusion flag, images | PARTIAL (size bins DONE, also with the common definition `min(w, h)`; occlusion DONE for lights on the Bosch test sequence; degraded videos made, runs by Person 3 pending) |
+| 5 | Is tracking temporally consistent? | Effect of tracking on P/R against labels; colour changes checked against labels; MOTA / IDF1 / ID switches | Tracker output on labelled video | DONE: lights on the Bosch test sequence (no track ids in the labels, so colour changes are checked instead of identities); signs on the labelled Kraków clip (MOTA, IDF1, ID switches, 3 signs only) |
 
 ## 2. Data used for evaluation
 
@@ -24,7 +29,8 @@ handle distance/scale, temporal consistency, and small or partially occluded obj
 | Traffic lights (YOLO11n, imgsz 1280) | Bosch Small Traffic Lights | val (sequence-based, other dates/routes than train) | 865 / 1756 | `best.pt` was **selected on this val set** (epoch 23) and there is no separate test set, so results may be optimistic |
 | Traffic signs (YOLO11n, imgsz 1280) | Mapillary Traffic Sign Dataset, 6 classes | **test** (random image split, seed 42) | 218 / 323 | Fair number; val (217 / 313) was used for model selection |
 | Traffic lights on video (video pipeline output) | Bosch Small Traffic Lights, **official test sequence** (`test.yaml`), made into a video by Person 3 | test (never used for training, model selection or thresholds) | 8334 frames / 13486 boxes (2088 occluded) | Independent test set for the light model. Predictions come from the H.264 video and a CSV rounded to 0.1 px, so this measures the system on video. Consecutive 15 fps frames show the same lights, so boxes are not independent samples |
-| Video pipeline | 20 s Kraków driving video (CC BY 3.0), 1280x720, 30 fps, 600 frames | - | - | No ground truth: speed and qualitative results only. Rebuilt independently by Person 4 from the recipe in `src/video_pipeline/README.md` (Person 3); frames match Person 3's sample frames (PSNR 35-40 dB at the same frame index) |
+| Video pipeline | 20 s Kraków driving video (CC BY 3.0), 1280x720, 30 fps, 600 frames | - | - | Used for speed. Rebuilt independently by Person 4 from the recipe in `src/video_pipeline/README.md` (Person 3); frames match Person 3's sample frames (PSNR 35-40 dB at the same frame index) |
+| Sign tracking | Same Kraków clip, signs labelled by Person 2 in CVAT track mode (`data/krakow_signs_gt/`, MOT 1.1) | - | 600 frames / 451 boxes, 3 physical signs | Has track ids, so identity metrics are possible. Only 3 signs: a sanity check, not a benchmark |
 
 Small classes give unstable numbers and are always reported with their counts: yellow (56) and off (70)
 lights; stop (21) and priority_road (27) signs in test.
@@ -58,8 +64,9 @@ common protocol (25 Nov 2026); other IoU values appear only as sensitivity check
   Signs use box **height** at model input (Person 2): `height * 1280 / max(W, H)` of the original image,
   with image sizes from `results/traffic_signs/handover/image_sizes.csv`.
   Decision for the progress report: each model keeps its owner's definition, every table/figure states
-  it, and light and sign size results are **not compared** with each other. A common definition
-  (shorter side `min(w, h)`) can be adopted for the final report.
+  it, and light and sign size results are **not compared** with each other.
+  **Final report (team decision): common definition = shorter box side `min(w, h)` at model input**
+  (`--size-dim min`; lights scale 1, signs the same scale as above). Outputs in `results/metrics/size_min/`.
 * Size bins and per-class recall are recall only: a false positive has no GT box, so it has no size or
   true class.
 
@@ -125,6 +132,102 @@ outputs in `lights_video_bosch_test_{detect,track}/`:
 * Tracking keeps only confirmed tracks, so it works as a temporal filter: fewer false positives
   (1681 -> 757) but also fewer found lights, mostly small ones. It does not recover missed lights.
 
+## 5A. Final models (conf 0.25, IoU 0.5)
+
+**Traffic lights, v3 (YOLO11s)**. PNG run by Person 1 (`results/traffic_lights/bosch_test_png_v3/`),
+video runs by Person 3 (`results/video_pipeline/bosch_v3_*`), all scored by Person 4 with `evaluation.py`.
+
+| Set / run | Matching | TP | FP | FN | Precision | Recall | Folder in `results/metrics/` |
+|---|---|---|---|---|---|---|---|
+| val (865 images, 1756 boxes) | class-agnostic | 1325 | 226 | 431 | 0.854 | 0.755 | `size_min/lights_v3_val` |
+| val | class-aware | 1281 | 270 | 475 | 0.826 | 0.729 | `size_min/lights_v3_val` |
+| Bosch test, PNG images | class-agnostic | 11400 | 1621 | 2086 | 0.876 | 0.845 | `lights_png_bosch_test_v3` |
+| Bosch test, PNG images | class-aware | 11366 | 1655 | 2120 | 0.873 | 0.843 | `lights_png_bosch_test_v3` |
+| Bosch test video, detect | class-agnostic | 11436 | 2285 | 2050 | 0.833 | 0.848 | `lights_video_bosch_v3_detect` |
+| Bosch test video, detect | class-aware | 11399 | 2322 | 2087 | 0.831 | 0.845 | `lights_video_bosch_v3_detect` |
+| Bosch test video, track (raw class) | class-agnostic | 9979 | 956 | 3507 | 0.913 | 0.740 | `lights_video_bosch_v3_track_raw` |
+| Bosch test video, track (raw class) | class-aware | 9956 | 979 | 3530 | 0.910 | 0.738 | `lights_video_bosch_v3_track_raw` |
+| Bosch test video, track (smoothed, N=5) | class-aware | 9913 | 1022 | 3573 | 0.907 | 0.735 | `lights_video_bosch_v3_track_smooth5` |
+| Bosch test video, track, buffer 30 frames (raw) | class-agnostic | 9981 | 964 | 3505 | 0.912 | 0.740 | `lights_video_bosch_v3_track_buf30_raw` |
+
+Recall on the Bosch test sequence (class-agnostic, size = box width):
+
+| Run | <10 px | 10-20 px | >=20 px | not occluded | occluded |
+|---|---|---|---|---|---|
+| PNG | 0.788 (6796/8624) | 0.949 (4208/4436) | 0.930 (396/426) | 0.902 (10286/11398) | 0.534 (1114/2088) |
+| video, detect | 0.788 (6799/8624) | 0.956 (4240/4436) | 0.932 (397/426) | 0.905 (10318/11398) | 0.535 (1118/2088) |
+| video, track (raw) | 0.639 | 0.925 | 0.850 | 0.808 | 0.370 |
+
+* v3 vs. v1 on the same video: recall 0.730 -> 0.848, mostly from small lights (<10 px 0.622 -> 0.788).
+* PNG vs. video: almost the same recall (0.845 vs. 0.848) but more false positives on the video
+  (1621 vs. 2285). The two runs were made on different machines, so this is not a clean compression test.
+* Tracking still works as a filter (FP 2285 -> 956, recall 0.848 -> 0.740). A longer track buffer
+  (30 frames instead of 15) changes almost nothing.
+* Smoothing (majority vote over N=5 frames, N fixed before any result) changes only the class:
+  correct-state boxes 9956 -> 9913. The colour-change analysis below explains why.
+* Occlusion on val (Person 1, `results/metrics/lights_v3*_val_occlusion/` on her branch): 14/61 = 0.230.
+  Too few lights; the Bosch test sequence (2088 occluded lights) is the main evidence.
+
+**Colour changes of the light tracks vs. the labels** (`track_analysis.py`, `results/metrics/tracks_bosch_v3/`).
+Every box of a track is matched to a labelled light in its frame (IoU >= 0.5, colour ignored). A colour
+change of a track is **real** if the matched labels make the same change within 3 frames (window fixed
+before looking at results), **error** if labels exist on both sides but do not change, else **unlabelled**.
+
+| Output | Colour changes | real | error | unlabelled | one-box flicker (A->B->A) | mean / max delay at true changes (frames) | wrong-colour boxes |
+|---|---|---|---|---|---|---|---|
+| raw (`class_raw`) | 32 | 23 | 8 | 1 | 4 | 0 / 0 | 23 |
+| smoothed N=5 (`class_name`) | 25 | 21 | 3 | 1 | 0 | 1.6 / 2 | 66 (51 within 3 frames after a true change) |
+
+Smoothing removes the flicker but shows real changes about 2 frames (0.13 s at 15 fps) later, which is
+where most of its wrong-colour boxes come from. All 8 raw errors come from 3 tracks, so the sample is
+small. Tracks: 205, 71 with gaps (191 gaps, 641 missing frames, longest 22); 56 tracks never lie on a
+labelled light. Person 1's smoothing sweep (`results/traffic_lights/smoothing_sweep/`) gives the same
+counts; it was run on the test sequence and is a sensitivity check, not a way to choose N.
+
+**Traffic signs, YOLO11s** (predictions by Person 2, `results/traffic_signs/train_y11s_1280/`; folders
+`results/metrics/size_min/signs_y11s_{val,test}`):
+
+| Split | Matching | TP | FP | FN | Precision | Recall |
+|---|---|---|---|---|---|---|
+| test (218 / 323) | class-agnostic | 238 | 105 | 85 | 0.694 | 0.737 |
+| test | class-aware | 232 | 111 | 91 | 0.676 | 0.718 |
+| val (217 / 313) | class-aware | 228 | 81 | 85 | 0.738 | 0.728 |
+
+Classification accuracy on test 0.971 (231/238). All numbers match Person 2's own files.
+
+**Recall by the common size definition `min(w, h)` at model input** (class-agnostic; figure
+`results/metrics/figures/recall_by_common_size.{png,pdf}`):
+
+| Model / set | <10 px | 10-20 px | >=20 px |
+|---|---|---|---|
+| Lights v3 / Bosch test PNG | 0.788 (6796/8624) | 0.948 (4208/4437) | 0.932 (396/425) |
+| Lights v3 / val | 0.635 (643/1013) | 0.913 (429/470) | 0.927 (253/273) |
+| Signs YOLO11s / test | 0.398 (33/83) | 0.782 (93/119) | 0.926 (112/121) |
+| Signs YOLO11s / val | 0.391 (34/87) | 0.826 (90/109) | 0.897 (105/117) |
+| Signs YOLO11n (first model) / test | 0.241 (20/83) | 0.689 (82/119) | 0.893 (108/121) |
+
+Same definition, but different datasets, regions and models: the figure shows where each model loses
+objects, not that one task is easier. Most lights are tall and narrow, so `min(w, h)` is their width.
+
+**Sign tracking on the labelled Kraków clip** (`mot_eval.py`, `results/metrics/mot_krakow_signs/`;
+run `krakow_final_track` by Person 3, conf 0.25, IoU 0.5):
+
+| MOTA | MOTP (mean IoU) | IDF1 | IDP | IDR | ID switches | FP | misses | matches | fragmentations |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.601 | 0.671 | 0.789 | 0.836 | 0.747 | 0 | 66 | 114 | 337 of 451 | 22 |
+
+Class-aware and smoothed give the same numbers. Of the 3 signs,
+2 are mostly tracked and 1 partially tracked. With 3 signs this is only a sanity check.
+
+**Synthetic degradations** (DONE: videos; PENDING: runs and scores). `degrade_video.py` made 8 copies of
+`bosch_test.mp4` (all 8334 frames, checked): `reference` (only re-encoded), `dark`
+(`eq=brightness=-0.25:contrast=0.8`), `dim` (`eq=brightness=-0.175:contrast=0.6`), `gamma06`, `gamma16`,
+`blur15` (Gaussian sigma 1.5), `blur30` (sigma 3), `noise20` (temporal noise, strength 20, seed 42). All
+are re-encoded with libx264 crf 18, yuv420p, so each degradation is compared with `reference`, not with
+the original file. `dim` was added before any result because `dark` turns about 70% of the pixels of
+the (mostly dark) Bosch frames black. Person 3 runs v3 detect-only on each as `bosch_deg_<name>`;
+Person 4 scores them with `evaluation.py lights_video`.
+
 ## 6. Speed (DONE on one machine)
 
 Script: `speed.py`. Method: batch 1, imgsz 1280, conf 0.25, the first 20 frames are run but not
@@ -148,6 +251,20 @@ OpenCV 5.0.0. Input: the Kraków clip, 1280x720. Results in `results/metrics/spe
 The clip is 30 fps, so on the GPU the system runs faster than real time (also at p95); on the CPU it
 does not. Tracking adds about 1.3 ms per frame.
 
+**Final models** (light v3 + sign YOLO11s, same machine, same method, 26 Dec 2026):
+
+| Run | Device | Tracking | Both models, ms/frame (mean / p95) | End-to-end ms/frame | End-to-end FPS |
+|---|---|---|---|---|---|
+| `m3pro_mps_final` | MPS (GPU) | no | 46.6 / 47.9 | 47.0 | 21.3 |
+| `m3pro_mps_final_track` | MPS (GPU) | ByteTrack | 47.0 / 48.3 | 47.4 | **21.1** |
+
+The YOLO11s models take about twice as long as the YOLO11n models (about 23 ms instead of 11 ms per
+model); in exchange, val accuracy is higher (lights class-aware F1 0.755 -> 0.775, team's selection on
+val). 21 FPS is faster than real time for the 15 fps Bosch video, but not for a 30 fps camera.
+Tracking costs less than about 1-2 ms per frame in both runs; the difference between the two runs is
+within run-to-run variation. Ultralytics' own "inference" time stays at about 3.5 ms per model although
+the wall clock doubled, which supports the note below.
+
 Notes:
 * Report the wall-clock numbers. Ultralytics' own "inference" time on MPS (about 3.9 ms per model) is
   much lower than the wall clock (about 11 ms); on the CPU the two differ by only about 1.7 ms, so the
@@ -166,18 +283,20 @@ What each speed number covers (state this next to every speed number in the repo
 | 43.5 FPS | Apple M3 Pro, MPS | yes | yes | no | no | Person 4, `speed/m3pro_mps` |
 | 41.2 FPS | Apple M3 Pro, MPS | yes | yes | yes | no | Person 4, `speed/m3pro_mps_track` |
 | 6.3 FPS | Apple M3 Pro, CPU | yes | yes | no | no | Person 4, `speed/m3pro_cpu` |
+| 21.3 FPS (final models) | Apple M3 Pro, MPS | yes | yes | no | no | Person 4, `speed/m3pro_mps_final` |
+| 21.1 FPS (final models) | Apple M3 Pro, MPS | yes | yes | yes | no | Person 4, `speed/m3pro_mps_final_track` |
 | 19.7 FPS (Kraków) | Apple M4, MPS | yes | yes | yes | yes | Person 3, `results/video_pipeline/finetuned_track/run_info.txt` |
 | 20.2 / 18.1 FPS (Bosch, detect / track) | Apple M4, MPS | yes | yes | no / yes | yes | Person 3, `results/video_pipeline/bosch_test_{detect,track}/run_info.txt` |
 
 ## 7. Robustness and tracking
 
-* **Synthetic degradations** (PLANNED, final, if time allows). Agreed plan with Person 3: apply the
-  degradations to `datasets/videos/bosch_test.mp4` with ffmpeg, re-run the video pipeline (Person 3)
-  and measure each run with `evaluation.py lights_video` against the same `test.yaml` (Person 4); no
-  dataset zip needed. Methods follow the CENG391 lab notebooks, each at increasing severity:
-  brightness/contrast `I' = clip(alpha*I + c)` and gamma (ffmpeg `eq`), Gaussian blur (`gblur`),
-  noise (`noise`). Report precision and recall vs. the clean run. These are simulated conditions on an
-  already compressed video, not real night or motion blur, and will be labelled so.
+* **Synthetic degradations** (PARTIAL: videos made, see 5A). Apply the degradations to
+  `datasets/videos/bosch_test.mp4` with ffmpeg (Person 4, `degrade_video.py`), re-run the video pipeline
+  (Person 3) and measure each run with `evaluation.py lights_video` against the same `test.yaml`
+  (Person 4). Methods follow the CENG391 lab notebooks: brightness/contrast `I' = clip(alpha*I + c)` and
+  gamma (ffmpeg `eq`), Gaussian blur (`gblur`), noise (`noise`). Report precision and recall vs. the
+  `reference` copy. These are simulated conditions on an already compressed video, not real night or
+  motion blur, and will be labelled so.
 * **Occlusion**: DONE for lights on the Bosch test sequence (`occluded` flag in `test.yaml`, see 5).
   On val the flag was dropped during YOLO conversion; a per-box list from Person 1 would add val.
 * **Tracking / temporal consistency** (DONE for lights, by Person 3): track lengths and colour changes
@@ -188,9 +307,12 @@ What each speed number covers (state this next to every speed number in the repo
   Track gaps are reported for Kraków by Person 3 (Bosch can be added). Identity metrics (IDF1, ID
   switches) are not possible: no labelled track ids. Precision rising and recall falling with tracking
   (see 5) is the expected effect of keeping only confirmed tracks (Person 3's design choice).
+  These counts are for the first light model; for v3 and the check of every colour change against the
+  labels see 5A.
 * **Labelled video**: DONE for lights on the Bosch test sequence (detection, state, size, occlusion,
-  tracking vs. no tracking; see 5). Bosch labels have no track ids, so ID switches / IDF1 are still not
-  possible. There is no labelled video for signs.
+  tracking vs. no tracking, colour changes; see 5 and 5A). Bosch labels have no track ids, so ID
+  switches / IDF1 are not possible for lights. For signs, Person 2 labelled the Kraków clip with track
+  ids, so MOTA / IDF1 / ID switches are DONE there (see 5A).
 
 ## 8. Reproducibility record
 
@@ -203,6 +325,15 @@ Inputs that are not in git:
 * `models/traffic_lights_y11n_1280_best.pt` (Person 1's Drive link) and `models/traffic_signs_y11n_1280.pt`
   (GitHub Release `signs-y11n-1280-v1`); both trained with ultralytics 8.4.208. SHA-256:
   lights `30554dc9...d6f60408`, signs `e64c1ac0...ab09d14c`.
+* Final models: `models/lights_v3.pt` (Person 1's Drive link in `src/video_pipeline/README.md`) and
+  `models/traffic_signs_y11s_1280.pt` (GitHub Release `signs-y11s-1280-v1`). SHA-256 of the copies used
+  for speed: lights `69c138bf...2967f1bc`, signs `3204cce2...144ef532`.
+* `datasets/videos/bosch_test.mp4` - from Person 3 (SHA-256 `daf0063a...b3c5c`, 8334 frames, 15 fps);
+  the degraded copies are rebuilt with `degrade_video.py` (commands in `<stem>_commands.txt`).
+* `data/krakow_signs_gt/` (in git) - sign labels for the Kraków clip, Person 2.
+
+Extra Python packages for `mot_eval.py` only: `pip install motmetrics` (Person 4 used motmetrics 1.4.0,
+scipy 1.18.1). motmetrics' own IoU helper fails on NumPy 2, so `mot_eval.py` uses our `_iou` instead.
 * `datasets/videos/sample_drive.mp4` - rebuild with the commands in `src/video_pipeline/README.md`
   (needs ffmpeg; Person 4 used ffmpeg 9.0.2).
 * `datasets/bosch_test/test.yaml` - inside `dataset_test_rgb.zip` (12.2 GB) of Zenodo record 12706046
@@ -230,6 +361,47 @@ python src/evaluation/speed.py --video datasets/videos/sample_drive.mp4 --device
 python src/evaluation/speed.py --video datasets/videos/sample_drive.mp4 --device cpu --name m3pro_cpu
 ```
 
+Final models (section 5A):
+
+```bash
+G=datasets/bosch_test/test.yaml; P=results/video_pipeline; M=results/metrics
+# lights v3: Bosch test PNGs, video detect, video track (raw class, smoothed class, buffer 30)
+python src/evaluation/evaluation.py lights_video --pred results/traffic_lights/bosch_test_png_v3/detections.csv \
+  --gt $G --out $M/lights_png_bosch_test_v3 --size-dim w
+python src/evaluation/evaluation.py lights_video --pred $P/bosch_v3_detect/detections.csv --gt $G \
+  --out $M/lights_video_bosch_v3_detect --size-dim w
+python src/evaluation/evaluation.py lights_video --pred $P/bosch_v3_track/detections.csv --gt $G \
+  --out $M/lights_video_bosch_v3_track_raw --size-dim w --class-col class_raw
+python src/evaluation/evaluation.py lights_video --pred $P/bosch_v3_track/detections.csv --gt $G \
+  --out $M/lights_video_bosch_v3_track_smooth5 --size-dim w
+python src/evaluation/evaluation.py lights_video --pred $P/bosch_v3_track_buf30/detections.csv --gt $G \
+  --out $M/lights_video_bosch_v3_track_buf30_raw --size-dim w --class-col class_raw
+# colour changes and gaps of the light tracks
+python src/evaluation/track_analysis.py --pred $P/bosch_v3_track/detections.csv --gt $G --out $M/tracks_bosch_v3
+
+# common size definition min(w, h)
+python src/evaluation/evaluation.py lights_video --pred results/traffic_lights/bosch_test_png_v3/detections.csv \
+  --gt $G --out $M/size_min/lights_v3_test_png --size-dim min
+python src/evaluation/evaluation.py lights --pred results/traffic_lights/tiling_v3/val/predictions_normal.csv \
+  --gt datasets/traffic_lights_eval/val_gt_labels.zip --out $M/size_min/lights_v3_val --size-dim min
+H=results/traffic_signs/handover; T=results/traffic_signs/train_y11s_1280
+python src/evaluation/evaluation.py signs --pred $T/predictions_test.csv --gt $H/gt_test.csv \
+  --out $M/size_min/signs_y11s_test --size-dim min --sizes $H/image_sizes.csv
+# (val: replace "test" with "val"; first sign model: train_y11n_1280 -> size_min/signs_{val,test})
+python src/evaluation/plot_metrics.py
+
+# sign tracking on the labelled Kraków clip (needs motmetrics)
+python src/evaluation/mot_eval.py --pred $P/krakow_final_track/detections.csv --gt data/krakow_signs_gt/gt \
+  --out $M/mot_krakow_signs
+
+# degraded copies of the Bosch video (about 6 GB, not in git)
+python src/evaluation/degrade_video.py --video datasets/videos/bosch_test.mp4
+
+# speed with the final models (add --track for the tracking run, name m3pro_mps_final_track)
+python src/evaluation/speed.py --video datasets/videos/sample_drive.mp4 --device mps --name m3pro_mps_final \
+  --light-w models/lights_v3.pt --sign-w models/traffic_signs_y11s_1280.pt
+```
+
 ## 9. Known limitations (threats to validity)
 
 * The main light numbers are on the split used for model selection (val). The Bosch test sequence now
@@ -243,8 +415,14 @@ python src/evaluation/speed.py --video datasets/videos/sample_drive.mp4 --device
 * Few examples for some classes (see section 2).
 * `off` lights are not recognised: on the Bosch test sequence none of 442 is found with the right state
   (426 missed, 16 found with a colour); on val only 9 of 20 detected `off` lights get the right state.
-* The video has no ground truth, so on video only speed and qualitative behaviour are reported.
-* Light and sign size bins use different definitions (width vs. height) and must not be compared.
+* The Kraków clip has sign labels for only 3 physical signs and no light labels, so its MOTA / IDF1
+  are a sanity check only.
+* Bosch light labels have no track ids: light tracking is checked through colour changes, not identities.
+* The first-model size tables use the owners' definitions (width vs. height) and must not be compared;
+  the common `min(w, h)` tables use one definition, but the datasets and models still differ.
+* Final models were chosen on val only and tested once; N=5 (smoothing) and the 3-frame window were
+  fixed before any result. Person 1's smoothing sweep was run on the test sequence and is not used to
+  choose N.
 * Speed is measured on one laptop GPU (Apple M3 Pro); other hardware will give other numbers.
 * Our ultralytics (8.4.211) is newer than the one used for training and for the teammates' runs
   (8.4.208); all metric numbers still reproduce exactly, and speed was only measured with 8.4.211.

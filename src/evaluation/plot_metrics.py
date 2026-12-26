@@ -9,7 +9,9 @@ Writes  results/metrics/figures/*.png (and .pdf for LaTeX)
    Cell text = count. Cell colour = share of its row, so rare classes are as readable as
    frequent ones.
 2. Recall by box size. Lights are binned by box WIDTH, signs by box HEIGHT at model input
-   (team decision, Option A). The two panels use different definitions and must not be compared.
+   (progress report). The two panels use different definitions and must not be compared.
+3. Recall by the shorter box side min(w, h) at model input, the common definition of the final report:
+   lights and signs on one axis (reads results/metrics/size_min/).
 """
 from pathlib import Path
 
@@ -98,6 +100,27 @@ def plot_recall_by_size(panels, name):
     save(fig, name)
 
 
+# ----------------------------------------------------------------------------- 3. common size
+def plot_common_size(series, name):
+    """One axis, one bar colour per (folder, label, colour). Class-agnostic recall."""
+    fig, ax = plt.subplots(figsize=(4.8, 3.0))
+    width = 0.38
+    for k, (folder, label, colour) in enumerate(series):
+        d = pd.read_csv(METRICS / folder / "recall_by_size_class_agnostic.csv")
+        x = [i + (k - 0.5) * width for i in range(len(d))]
+        ax.bar(x, d["recall"], width=width - 0.03, color=colour, label=label)
+        for xi, r, n in zip(x, d["recall"], d["total"]):
+            ax.text(xi, r + 0.02, f"{r:.2f}\n(n={n})", ha="center", va="bottom", fontsize=7, color=INK_2)
+    ax.set_xticks(range(len(d)), d["size_bin"].str.replace(">=", "≥ ").str.replace("<", "< "))
+    ax.set_xlabel("Shorter box side min(w, h) at model input")
+    ax.set_ylabel("Recall")
+    ax.set_ylim(0, 1.15)
+    ax.yaxis.grid(True, color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, fontsize=8, ncol=2, loc="lower left", bbox_to_anchor=(0, 1.0))
+    save(fig, name)
+
+
 if __name__ == "__main__":
     plot_confusion("lights_finetuned_val", "Traffic lights, val (865 images)", "confusion_lights_val")
     plot_confusion("signs_finetuned_test", "Traffic signs, test (218 images)", "confusion_signs_test")
@@ -106,3 +129,7 @@ if __name__ == "__main__":
         [("lights_finetuned_val", "Traffic lights (val), by box width"),
          ("signs_finetuned_test", "Traffic signs (test), by box height at model input")],
         "recall_by_size")
+    plot_common_size(
+        [("size_min/lights_v3_test_png", "Traffic lights (Bosch test)", "#2a78d6"),
+         ("size_min/signs_y11s_test", "Traffic signs (MTSD test)", "#eb6834")],
+        "recall_by_common_size")

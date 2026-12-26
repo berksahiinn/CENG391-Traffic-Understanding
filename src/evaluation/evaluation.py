@@ -16,7 +16,8 @@ Usage (full commands: src/evaluation/README.md, section 8):
   python evaluation.py signs        --pred predictions_test.csv --gt gt_test.csv       --out ... --size-dim h --sizes image_sizes.csv
   python evaluation.py lights_video --pred detections.csv       --gt test.yaml         --out ... --size-dim w
 
-Size bins: --size-dim w = box width, h = box height (pixels at model input), none = skip.
+Size bins: --size-dim min = shorter side (common definition of the final report), w = box width,
+h = box height (all in pixels at model input), none = skip.
   Lights are binned by WIDTH (Person 1), signs by HEIGHT rescaled to imgsz (Person 2, needs --sizes).
   The two definitions differ, so light and sign size results are not compared.
 
@@ -107,11 +108,14 @@ def load_bosch_yaml(path, first=24068, step=2, W=LIGHT_W, H=LIGHT_H):
     return pd.DataFrame(rows, columns=["image", "x1", "y1", "x2", "y2", "class_name", "occluded"])
 
 
-def load_video_csv(path, source="light"):
-    """detections.csv of the video pipeline (Person 3) -> rows of one model, keyed by frame index."""
+def load_video_csv(path, source="light", class_col="class_name"):
+    """detections.csv of the video pipeline (Person 3) -> rows of one model, keyed by frame index.
+
+    class_col="class_raw" gives the class before temporal smoothing (same boxes, only the class differs)."""
     df = pd.read_csv(path)
     df = df[df["source"] == source].copy()
     df["image"] = df["frame_index"].astype(str)
+    df["class_name"] = df[class_col]
     return df[["image", "x1", "y1", "x2", "y2", "class_name", "confidence"]]
 
 
@@ -159,7 +163,8 @@ def add_size(gt, dim="h", scale=None):
     if dim is None:                      # image sizes unknown -> no size bins
         gt["size_px"] = np.nan
         return gt
-    gt["size_px"] = ((gt["y2"] - gt["y1"]) if dim == "h" else (gt["x2"] - gt["x1"])) * s
+    w, h = gt["x2"] - gt["x1"], gt["y2"] - gt["y1"]
+    gt["size_px"] = {"w": w, "h": h, "min": np.minimum(w, h)}[dim] * s
     return gt
 
 
@@ -251,15 +256,17 @@ def main():
     ap.add_argument("--pred", required=True)
     ap.add_argument("--gt", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--size-dim", default="h", choices=["h", "w", "none"])
+    ap.add_argument("--size-dim", default="h", choices=["h", "w", "min", "none"])
     ap.add_argument("--sizes", default=None,
                     help="CSV image,width,height (original px). Box sizes are scaled to model input.")
     ap.add_argument("--imgsz", type=int, default=1280, help="model input size (longest side)")
     ap.add_argument("--iou", type=float, default=IOU_T,
                     help="IoU threshold for a match (protocol: 0.5; other values are sensitivity checks only)")
+    ap.add_argument("--class-col", default="class_name", choices=["class_name", "class_raw"],
+                    help="lights_video only: class_name = smoothed class, class_raw = before smoothing")
     a = ap.parse_args()
     if a.kind == "lights_video":
-        pred, gt = load_video_csv(a.pred), load_bosch_yaml(a.gt)
+        pred, gt = load_video_csv(a.pred, class_col=a.class_col), load_bosch_yaml(a.gt)
         classes = list(LIGHT_CLASSES.values())
     elif a.kind == "lights":
         pred = load_csv(a.pred) if a.pred.endswith(".csv") else load_yolo_txt(a.pred)

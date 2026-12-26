@@ -1,6 +1,8 @@
 """Speed of the light + sign detectors on one machine, with one fixed method.
 
     python src/evaluation/speed.py --video datasets/videos/sample_drive.mp4 --device mps --name m3pro_mps
+    python src/evaluation/speed.py --video datasets/videos/sample_drive.mp4 --device mps --name m3pro_mps_final \
+        --light-w models/lights_v3.pt --sign-w models/traffic_signs_y11s_1280.pt
 
 Method (same for every run, so runs are comparable):
 - The first --warmup frames (default 20) are run but NOT measured (model loading, GPU start-up).
@@ -75,9 +77,11 @@ def main():
     ap.add_argument("--imgsz", type=int, default=1280)
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--track", action="store_true")
+    ap.add_argument("--light-w", default=LIGHT_W, help="light weights (default: first model, YOLO11n)")
+    ap.add_argument("--sign-w", default=SIGN_W, help="sign weights (default: first model, YOLO11n)")
     a = ap.parse_args()
 
-    light, sign = YOLO(LIGHT_W), YOLO(SIGN_W)
+    light, sign = YOLO(a.light_w), YOLO(a.sign_w)
     cap = cv2.VideoCapture(a.video)
     n_video = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     size = f"{int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))}x{int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))}"
@@ -109,7 +113,7 @@ def main():
         f"hardware: {hardware()}  device: {a.device}  os: {platform.platform()}",
         f"python {platform.python_version()}  torch {torch.__version__}  ultralytics {ultralytics.__version__}"
         f"  opencv {cv2.__version__}",
-        f"weights: {LIGHT_W}, {SIGN_W}",
+        f"weights: {a.light_w}, {a.sign_w}",
         f"imgsz {a.imgsz}  conf {a.conf}  track {a.track}  batch 1",
         f"warm-up frames (not measured): {a.warmup}  measured frames: {len(df)}",
         "",
