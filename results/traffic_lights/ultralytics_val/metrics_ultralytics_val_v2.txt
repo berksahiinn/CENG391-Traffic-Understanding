@@ -1,0 +1,11 @@
+Model: datasets/weights/lights_v2.pt (YOLO11n + oversampling, tl_runs/y11n_1280_e30_os3/weights/best.pt)
+Note: best.pt was selected on val, so val numbers are slightly optimistic; the test numbers (team protocol, conf 0.25) are the fair ones.
+Settings: ultralytics 8.4.208 model.val() defaults (conf 0.001, NMS IoU 0.7), device mps, JPEG val as in training
+
+=== val (ultralytics val, imgsz=1280) ===
+class               P      R  mAP50 mAP50-95
+all             0.640  0.494  0.528    0.282
+red             0.920  0.664  0.798    0.443
+yellow          0.648  0.464  0.468    0.220
+green           0.842  0.706  0.733    0.395
+off             0.151  0.143  0.113    0.071
