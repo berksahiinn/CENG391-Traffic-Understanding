@@ -19,7 +19,7 @@ handle distance/scale, temporal consistency, and small or partially occluded obj
 | 1 | Are objects found? | Precision, Recall (class-agnostic), mAP50 | GT boxes + predictions | DONE (mAP50 from Ultralytics) |
 | 2 | Is the light state / sign type correct? | Class-aware P/R, confusion matrix, classification accuracy, per-class recall | GT class of matched boxes | DONE |
 | 3 | How fast is it? | Latency (ms/frame) and FPS, model-only and end-to-end | Timestamps on one machine | DONE (Apple M3 Pro, see 6) |
-| 4 | Small / far / occluded / dark / blurred objects? | Recall per size bin; recall occluded vs. not; recall under synthetic degradations | Box sizes, occlusion flag, images | PARTIAL (size bins DONE, also with the common definition `min(w, h)`; occlusion DONE for lights on the Bosch test sequence; degraded videos made, runs by Person 3 pending) |
+| 4 | Small / far / occluded / dark / blurred objects? | Recall per size bin; recall occluded vs. not; recall under synthetic degradations | Box sizes, occlusion flag, images | PARTIAL (size bins DONE, also with the common definition `min(w, h)`; occlusion DONE for lights on the Bosch test sequence; degradations DONE for lights on the Bosch test video, see 5A) |
 | 5 | Is tracking temporally consistent? | Effect of tracking on P/R against labels; colour changes checked against labels; MOTA / IDF1 / ID switches | Tracker output on labelled video | DONE: lights on the Bosch test sequence (no track ids in the labels, so colour changes are checked instead of identities); signs on the labelled Kraków clip (MOTA, IDF1, ID switches, 3 signs only) |
 
 ## 2. Data used for evaluation
@@ -219,14 +219,37 @@ run `krakow_final_track` by Person 3, conf 0.25, IoU 0.5):
 Class-aware and smoothed give the same numbers. Of the 3 signs,
 2 are mostly tracked and 1 partially tracked. With 3 signs this is only a sanity check.
 
-**Synthetic degradations** (DONE: videos; PENDING: runs and scores). `degrade_video.py` made 8 copies of
+**Synthetic degradations** (DONE). `degrade_video.py` made 8 copies of
 `bosch_test.mp4` (all 8334 frames, checked): `reference` (only re-encoded), `dark`
 (`eq=brightness=-0.25:contrast=0.8`), `dim` (`eq=brightness=-0.175:contrast=0.6`), `gamma06`, `gamma16`,
 `blur15` (Gaussian sigma 1.5), `blur30` (sigma 3), `noise20` (temporal noise, strength 20, seed 42). All
 are re-encoded with libx264 crf 18, yuv420p, so each degradation is compared with `reference`, not with
 the original file. `dim` was added before any result because `dark` turns about 70% of the pixels of
 the (mostly dark) Bosch frames black. Person 3 runs v3 detect-only on each as `bosch_deg_<name>`;
-Person 4 scores them with `evaluation.py lights_video`.
+Person 4 scores them with `evaluation.py lights_video` (outputs `results/metrics/degradation/<name>/`, one-row-per-copy
+table `degradation/table.csv`, figure `figures/degradation_bosch_v3.{png,pdf}`).
+
+| Copy | Precision | Recall | <10 px recall | occluded recall | TP | FP |
+|---|---|---|---|---|---|---|
+| reference (re-encoded only) | 0.836 | 0.843 | 0.781 | 0.522 | 11373 | 2223 |
+| dim | 0.833 | 0.837 | 0.776 | 0.526 | 11288 | 2255 |
+| dark | 0.668 | 0.659 | 0.562 | 0.261 | 8888 | 4422 |
+| gamma 0.6 | 0.685 | 0.753 | 0.679 | 0.382 | 10149 | 4675 |
+| gamma 1.6 | 0.894 | 0.794 | 0.725 | 0.416 | 10711 | 1274 |
+| blur σ=1.5 | 0.838 | 0.670 | 0.533 | 0.199 | 9040 | 1749 |
+| blur σ=3 | 0.755 | 0.403 | 0.232 | 0.041 | 5438 | 1769 |
+| noise 20 | 0.959 | 0.024 | 0.017 | 0.001 | 328 | 14 |
+
+(class-agnostic, size = box width, 13486 labelled lights)
+
+* Re-encoding alone changes little (recall 0.848 -> 0.843), so `reference` is the right baseline.
+* The mild `dim` setting has almost no effect; `dark` lowers recall to 0.66 and doubles the false positives.
+* Blur hurts the small lights most (<10 px 0.781 -> 0.232 at σ=3) and makes the model call more non-lights `off`
+  (`off` false positives 104 -> 229 -> 468).
+* `noise20` makes the model almost blind (328 of 13486 found). Person 4 checked this on its own copy of the video
+  (v3 on 20 sample frames: 23 boxes on `reference`, 2 on `noise20`), so it is not a broken file. The high
+  precision only means that almost no boxes are drawn.
+* Simulated conditions on an already compressed video, not real night, glare or motion blur.
 
 ## 6. Speed (DONE on one machine)
 
@@ -287,16 +310,22 @@ What each speed number covers (state this next to every speed number in the repo
 | 21.1 FPS (final models) | Apple M3 Pro, MPS | yes | yes | yes | no | Person 4, `speed/m3pro_mps_final_track` |
 | 19.7 FPS (Kraków) | Apple M4, MPS | yes | yes | yes | yes | Person 3, `results/video_pipeline/finetuned_track/run_info.txt` |
 | 20.2 / 18.1 FPS (Bosch, detect / track) | Apple M4, MPS | yes | yes | no / yes | yes | Person 3, `results/video_pipeline/bosch_test_{detect,track}/run_info.txt` |
+| 36.3 / 35.3 FPS (Kraków, final models, detect / track) | RTX 4070 Laptop GPU, CUDA | yes | yes | no / yes | yes | Person 3, `results/video_pipeline/speed_rtx4070/krakow_final_{detect,track}.txt` |
+| 39.4 / 38.0 FPS (Bosch, final models, detect / track) | RTX 4070 Laptop GPU, CUDA | yes | yes | no / yes | yes | Person 3, `results/video_pipeline/speed_rtx4070/bosch_v3_{detect,track}.txt` |
+
+Person 3's final-model runs on the MacBook Air M4 (6.2 / 5.2 FPS on Bosch) are not a controlled measurement
+(fanless, other apps open; see `src/video_pipeline/README.md`) and are not used. The rows above with the first models
+(YOLO11n) are kept for comparison only.
 
 ## 7. Robustness and tracking
 
-* **Synthetic degradations** (PARTIAL: videos made, see 5A). Apply the degradations to
+* **Synthetic degradations** (DONE, see 5A). Apply the degradations to
   `datasets/videos/bosch_test.mp4` with ffmpeg (Person 4, `degrade_video.py`), re-run the video pipeline
   (Person 3) and measure each run with `evaluation.py lights_video` against the same `test.yaml`
   (Person 4). Methods follow the CENG391 lab notebooks: brightness/contrast `I' = clip(alpha*I + c)` and
   gamma (ffmpeg `eq`), Gaussian blur (`gblur`), noise (`noise`). Report precision and recall vs. the
   `reference` copy. These are simulated conditions on an already compressed video, not real night or
-  motion blur, and will be labelled so.
+  motion blur, and are labelled so.
 * **Occlusion**: DONE for lights on the Bosch test sequence (`occluded` flag in `test.yaml`, see 5).
   On val the flag was dropped during YOLO conversion; a per-box list from Person 1 would add val.
 * **Tracking / temporal consistency** (DONE for lights, by Person 3): track lengths and colour changes
@@ -394,8 +423,13 @@ python src/evaluation/plot_metrics.py
 python src/evaluation/mot_eval.py --pred $P/krakow_final_track/detections.csv --gt data/krakow_signs_gt/gt \
   --out $M/mot_krakow_signs
 
-# degraded copies of the Bosch video (about 6 GB, not in git)
+# degraded copies of the Bosch video (about 6 GB, not in git), then score Person 3's runs on them
 python src/evaluation/degrade_video.py --video datasets/videos/bosch_test.mp4
+for n in reference dark dim gamma06 gamma16 blur15 blur30 noise20; do
+  python src/evaluation/evaluation.py lights_video --pred $P/bosch_deg_$n/detections.csv --gt $G \
+    --out $M/degradation/$n --size-dim w
+done
+python src/evaluation/plot_metrics.py   # also writes degradation/table.csv
 
 # speed with the final models (add --track for the tracking run, name m3pro_mps_final_track)
 python src/evaluation/speed.py --video datasets/videos/sample_drive.mp4 --device mps --name m3pro_mps_final \

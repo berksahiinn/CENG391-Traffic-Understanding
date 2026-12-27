@@ -12,6 +12,8 @@ Writes  results/metrics/figures/*.png (and .pdf for LaTeX)
    (progress report). The two panels use different definitions and must not be compared.
 3. Recall by the shorter box side min(w, h) at model input, the common definition of the final report:
    lights and signs on one axis (reads results/metrics/size_min/).
+4. Precision and recall of the light model on the degraded copies of the Bosch test video
+   (reads results/metrics/degradation/<name>/; also writes degradation/table.csv, one row per copy).
 """
 from pathlib import Path
 
@@ -121,6 +123,45 @@ def plot_common_size(series, name):
     save(fig, name)
 
 
+# order of the degraded copies in the figure and table; "reference" = only re-encoded, the baseline
+DEGRADATIONS = [("reference", "reference\n(re-encoded)"), ("dim", "dim"), ("dark", "dark"),
+                ("gamma06", "gamma\n0.6"), ("gamma16", "gamma\n1.6"), ("blur15", "blur\nσ=1.5"),
+                ("blur30", "blur\nσ=3"), ("noise20", "noise\n20")]
+
+
+def plot_degradation(folder, name):
+    """Grouped bars: class-agnostic precision and recall per degraded copy, reference line dashed."""
+    rows = []
+    for key, _ in DEGRADATIONS:
+        s = pd.read_csv(METRICS / folder / key / "summary.csv").set_index("matching")
+        size = pd.read_csv(METRICS / folder / key / "recall_by_size_class_agnostic.csv").set_index("size_bin")
+        occ = pd.read_csv(METRICS / folder / key / "recall_by_occlusion_class_agnostic.csv").set_index("occluded")
+        a, w = s.loc["class_agnostic"], s.loc["class_aware"]
+        rows.append(dict(degradation=key, TP=int(a["TP"]), FP=int(a["FP"]), FN=int(a["FN"]), precision=a["precision"],
+                         recall=a["recall"], recall_aware=w["recall"], recall_lt10px=size.loc["<10px", "recall"],
+                         recall_occluded=occ.loc[True, "recall"]))
+    t = pd.DataFrame(rows)
+    t.round(3).to_csv(METRICS / folder / "table.csv", index=False)
+
+    fig, ax = plt.subplots(figsize=(6.4, 3.0))
+    width = 0.38
+    x = range(len(t))
+    for k, (col, label) in enumerate([("precision", "Precision"), ("recall", "Recall")]):
+        colour = SERIES["class_agnostic"] if col == "recall" else SERIES["class_aware"]
+        xs = [i + (k - 0.5) * width for i in x]
+        ax.bar(xs, t[col], width=width - 0.03, color=colour, label=label)
+        for xi, v in zip(xs, t[col]):
+            ax.text(xi, v + 0.02, f"{v:.2f}", ha="center", va="bottom", fontsize=6.5, color=INK_2)
+        ax.axhline(t.loc[0, col], color=colour, lw=0.8, ls="--", alpha=0.6)
+    ax.set_xticks(list(x), [lab for _, lab in DEGRADATIONS], fontsize=7.5)
+    ax.set_ylabel("Class-agnostic value")
+    ax.set_ylim(0, 1.12)
+    ax.yaxis.grid(True, color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, fontsize=8, ncol=2, loc="lower left", bbox_to_anchor=(0, 1.0))
+    save(fig, name)
+
+
 if __name__ == "__main__":
     plot_confusion("lights_finetuned_val", "Traffic lights, val (865 images)", "confusion_lights_val")
     plot_confusion("signs_finetuned_test", "Traffic signs, test (218 images)", "confusion_signs_test")
@@ -133,3 +174,4 @@ if __name__ == "__main__":
         [("size_min/lights_v3_test_png", "Traffic lights (Bosch test)", "#2a78d6"),
          ("size_min/signs_y11s_test", "Traffic signs (MTSD test)", "#eb6834")],
         "recall_by_common_size")
+    plot_degradation("degradation", "degradation_bosch_v3")
