@@ -1,0 +1,115 @@
+# Final numbers for the report (Person 4)
+
+Use only these numbers in the final report, and cite the file next to each one. Protocol everywhere:
+conf 0.25, IoU 0.5, greedy matching; **agnostic** = was the object found, **aware** = found with the right class.
+Final models (chosen on val only, tested once): lights **v3 = YOLO11s**, signs **YOLO11s** (`y11s_1280`).
+Status on 27 Dec 2026: every source file below is on main (PRs #15-#18 merged), except section 7, which is on the
+`evaluation` branch until its next PR.
+mAP50 values come from the model owners' Ultralytics `model.val()` runs; Person 4 did not recompute them
+(the val images are not on Person 4's machine), but P/R at conf 0.25 on the same val sets were reproduced exactly.
+mAP50 is measured on val, where the models were selected, so it is slightly optimistic; do not put it in one
+table with the conf 0.25 test numbers as if they were comparable.
+
+## 1. Traffic lights, v3
+
+| Number | Value | Source file |
+|---|---|---|
+| val, agnostic P / R | 0.854 / 0.755 (TP 1325, FP 226, FN 431 of 1756) | `results/metrics/size_min/lights_v3_val/summary.csv` |
+| val, aware P / R / F1 | 0.826 / 0.729 / 0.775 | same file; F1: `results/traffic_lights/seed_summary.csv` |
+| val, 3 seeds (aware F1 mean ± std) | 0.774 ± 0.001 | `results/traffic_lights/seed_summary.csv` |
+| Bosch test PNG, agnostic P / R | 0.876 / 0.845 (TP 11400, FP 1621 of 13486) | `results/metrics/lights_png_bosch_test_v3/summary.csv` |
+| Bosch test PNG, aware P / R | 0.873 / 0.843 | same |
+| Bosch test PNG, recall by width <10 / 10-20 / >=20 px | 0.788 (6796/8624) / 0.949 / 0.930 | `.../lights_png_bosch_test_v3/recall_by_size_class_agnostic.csv` |
+| Bosch test PNG, recall occluded / not occluded | 0.534 (1114/2088) / 0.902 | `.../lights_png_bosch_test_v3/recall_by_occlusion_class_agnostic.csv` |
+| `off` lights with the right state (test PNG) | 0 of 442 | `results/traffic_lights/video_v3/comparison.csv` (recall_off, aware) |
+| val occlusion (supporting only, n=61) | 0.230 (14/61) vs 0.773 not occluded | `results/metrics/lights_v3_val_occlusion/` |
+| v1 -> v3 on the Bosch test video, agnostic recall | 0.730 -> 0.848; <10 px 0.622 -> 0.788 | `results/metrics/lights_video_bosch_test_detect/`, `.../lights_video_bosch_v3_detect/` |
+| val mAP50 / mAP50-95 (Ultralytics `model.val()`, conf 0.001) | 0.557 / 0.300; per class red 0.821, yellow 0.523, green 0.788, off 0.095 | `results/traffic_lights/ultralytics_val/metrics_ultralytics_val_v3.txt` |
+| val mAP50, 3 seeds / v1 / v2 | 0.556 ± 0.001 / 0.533 / 0.528 | `results/traffic_lights/ultralytics_val/summary.csv` |
+
+## 2. Traffic signs, YOLO11s
+
+| Number | Value | Source file |
+|---|---|---|
+| test, aware P / R | 0.676 / 0.718 (TP 232, FP 111, FN 91 of 323) | `results/metrics/size_min/signs_y11s_test/summary.csv`; same in `results/traffic_signs/train_y11s_1280/metrics_conf025_test.txt` |
+| test, agnostic P / R | 0.694 / 0.737 (TP 238) | same |
+| test, classification accuracy | 0.971 (231/238) | `.../signs_y11s_test/classification_accuracy.csv` |
+| val, aware P / R | 0.738 / 0.728 | `.../signs_y11s_val/summary.csv` |
+| test, mAP50 / mAP50-95 (Ultralytics) | 0.735 / 0.527 | `results/traffic_signs/train_y11s_1280/metrics_ultralytics_test.txt` |
+
+## 3. Common size definition min(w, h) at model input (class-agnostic recall)
+
+Figure: `results/metrics/figures/recall_by_common_size.{png,pdf}`.
+
+| Model / set | <10 px | 10-20 px | >=20 px | Source |
+|---|---|---|---|---|
+| Lights v3 / Bosch test PNG | 0.788 (6796/8624) | 0.948 (4208/4437) | 0.932 (396/425) | `size_min/lights_v3_test_png/` |
+| Signs YOLO11s / test | 0.398 (33/83) | 0.782 (93/119) | 0.926 (112/121) | `size_min/signs_y11s_test/` |
+| Signs YOLO11n (first model) / test | 0.241 (20/83) | 0.689 (82/119) | 0.893 (108/121) | `size_min/signs_test/` |
+
+Write under the figure: same definition, but different datasets and models, so it is not a "which task is easier" comparison.
+
+## 4. Video pipeline and tracking (Bosch test video, lights v3)
+
+| Number | Value | Source file |
+|---|---|---|
+| detect, agnostic P / R | 0.833 / 0.848 (TP 11436, FP 2285) | `results/metrics/lights_video_bosch_v3_detect/summary.csv` |
+| track (confirmed tracks only), agnostic P / R | 0.913 / 0.740 (TP 9979, FP 956) | `.../lights_video_bosch_v3_track_raw/summary.csv` |
+| correct-state boxes, raw vs smoothed (N=5) | 9956 vs 9913 | `.../lights_video_bosch_v3_track_{raw,smooth5}/summary.csv` |
+| track buffer 30 frames, agnostic TP / FP | 9981 / 964 (almost no change) | `.../lights_video_bosch_v3_track_buf30_raw/summary.csv` |
+| colour changes raw -> smoothed | 32 -> 25 (real 23 -> 21, error 8 -> 3, unlabelled 1 -> 1) | `results/metrics/tracks_bosch_v3/summary.csv` |
+| one-box flicker (A->B->A) raw -> smoothed | 4 -> 0 | same (also Zümra's `results/traffic_lights/smoothing_sweep/sweep.csv`) |
+| delay at true changes raw -> smoothed | 0 -> 1.6 frames mean, max 2 (about 0.13 s at 15 fps) | same |
+| wrong-colour boxes raw -> smoothed | 23 -> 66 (51 within 3 frames after a true change) | same |
+| tracks / with gaps / longest gap | 205 / 71 / 22 frames | `results/metrics/tracks_bosch_v3/tracks.csv` |
+
+Careful with wording: "32 -> 25" are **all** colour changes, not flicker. Flicker is 4 -> 0.
+N=5 was fixed before any result; Zümra's sweep was run on the test sequence and is only a sensitivity check.
+
+## 5. Sign tracking on the labelled Kraków clip (600 frames, 3 signs, 451 boxes)
+
+| MOTA | MOTP (mean IoU) | IDF1 | ID switches | FP | misses | Source |
+|---|---|---|---|---|---|---|
+| 0.601 | 0.671 | 0.789 | 0 | 66 | 114 | `results/metrics/mot_krakow_signs/summary.csv` |
+
+Only 3 signs: write it as a sanity check, not a benchmark.
+
+## 6. Speed (final models, both together, imgsz 1280, batch 1)
+
+| Number | Machine | Covers | Source |
+|---|---|---|---|
+| **21.1 FPS** (47.4 ms/frame), Kraków clip | Apple M3 Pro, MPS (Person 4) | decode + both models + tracking; no drawing / writing | `results/metrics/speed/m3pro_mps_final_track/summary.txt` |
+| 21.3 FPS (47.0 ms/frame), Kraków clip | Apple M3 Pro, MPS (Person 4) | same, without tracking | `results/metrics/speed/m3pro_mps_final/summary.txt` |
+| **35.3 FPS** Kraków / **38.0 FPS** Bosch, with tracking | RTX 4070 Laptop GPU, CUDA (Ege) | decode + both models + tracking + drawing + video writing | `results/video_pipeline/speed_rtx4070/{krakow_final_track,bosch_v3_track}.txt` |
+| 36.3 FPS Kraków / 39.4 FPS Bosch, no tracking | RTX 4070 Laptop GPU, CUDA (Ege) | same, without tracking | `results/video_pipeline/speed_rtx4070/{krakow_final_detect,bosch_v3_detect}.txt` |
+| first models (YOLO11n): 41.2 FPS | Apple M3 Pro, MPS (Person 4) | decode + both models + tracking | `results/metrics/speed/m3pro_mps_track/summary.txt` |
+
+Always say what a speed number covers and on which machine; the M3 Pro and RTX 4070 numbers measure different things
+(ours excludes drawing and writing), so do not rank the machines with them. Final models (YOLO11s) take about twice as
+long per model as the first ones (YOLO11n). Do NOT use Ege's MacBook Air M4 numbers for the final models (6.2 / 5.2 FPS
+on Bosch): fanless laptop with other apps open, not a controlled measurement (Ege's note in `src/video_pipeline/README.md`).
+
+## 7. Synthetic degradations (Bosch test video, lights v3, detect only, class-agnostic)
+
+Copies made by Person 4 (`src/evaluation/degrade_video.py`, ffmpeg, all re-encoded with libx264 crf 18), runs by Ege
+(`results/video_pipeline/bosch_deg_<name>/`, Apple M4), scores by Person 4. Table: `results/metrics/degradation/table.csv`;
+figure: `results/metrics/figures/degradation_bosch_v3.{png,pdf}`.
+
+| Copy | ffmpeg filter | Precision | Recall | <10 px recall | occluded recall | FP |
+|---|---|---|---|---|---|---|
+| reference | none (re-encoded only) | 0.836 | 0.843 | 0.781 | 0.522 | 2223 |
+| dim | `eq=brightness=-0.175:contrast=0.6` | 0.833 | 0.837 | 0.776 | 0.526 | 2255 |
+| dark | `eq=brightness=-0.25:contrast=0.8` | 0.668 | 0.659 | 0.562 | 0.261 | 4422 |
+| gamma 0.6 | `eq=gamma=0.6` | 0.685 | 0.753 | 0.679 | 0.382 | 4675 |
+| gamma 1.6 | `eq=gamma=1.6` | 0.894 | 0.794 | 0.725 | 0.416 | 1274 |
+| blur σ=1.5 | `gblur=sigma=1.5` | 0.838 | 0.670 | 0.533 | 0.199 | 1749 |
+| blur σ=3 | `gblur=sigma=3` | 0.755 | 0.403 | 0.232 | 0.041 | 1769 |
+| noise 20 | `noise=alls=20:allf=t:all_seed=42` | 0.959 | 0.024 | 0.017 | 0.001 | 14 |
+
+* Compare each copy with `reference`, not with the original video: re-encoding alone moves recall 0.848 -> 0.843.
+* Blur hurts small lights most (<10 px: 0.781 -> 0.232 at σ=3); with blur the model also calls more non-lights `off`
+  (off FPs 104 -> 229 -> 468, `degradation/<name>/confusion_matrix.csv`).
+* noise 20 makes the model almost blind (328 of 13486 lights found). Checked independently by Person 4 on its own copy
+  of the video (20 sample frames: 23 boxes on reference, 2 on noise 20), so it is not a broken file. Its high precision
+  only means that it draws almost no boxes.
+* These are simulated conditions on an already compressed video, not real night, glare or motion blur.
