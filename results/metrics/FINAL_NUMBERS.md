@@ -113,3 +113,31 @@ figure: `results/metrics/figures/degradation_bosch_v3.{png,pdf}`.
   of the video (20 sample frames: 23 boxes on reference, 2 on noise 20), so it is not a broken file. Its high precision
   only means that it draws almost no boxes.
 * These are simulated conditions on an already compressed video, not real night, glare or motion blur.
+
+## 8. Traffic signs: experiments on val and uncertainty (added by Person 2)
+
+All runs below were compared with the first model YOLO11n (`y11n_1280`) on **val only** (217 images, 313 boxes),
+before the final model was chosen; the test set was not used for any of them. conf 0.25, IoU 0.5, **class-aware**.
+Size bins here are Person 2's definition: **box height** at model input (not min(w,h) of section 3).
+
+| Experiment (val) | P / R (TP, FP) | Ultralytics mAP50 / mAP50-95 | Decision | Source |
+|---|---|---|---|---|
+| YOLO11n, flip 0.5 (reference) | 0.754 / 0.626 (196, 64) | 0.689 / 0.507 | first model | `results/traffic_signs/train_y11n_1280/metrics_conf025.txt`, `metrics_ultralytics.txt` |
+| YOLO11n, no horizontal flip | 0.687 / 0.623 (195, 89); stop P 0.449 (FP 27 vs 5) | 0.679 / 0.500 | not adopted | `results/traffic_signs/train_y11n_1280_noflip100/` |
+| YOLO11n + extra class `other_sign` (scored on the 6 classes only) | 0.729 / 0.585 (183, 68) | 0.636 / 0.474 (mean of 6 classes) | not adopted | `results/traffic_signs/train_y11n_1280_other/metrics_*_val.txt` |
+| YOLO11n + SAHI tiling (1280 px slices, overlap 0.2), no retraining | 0.647 / 0.866 (271, 148); recall <10 px 0.814 (57/70) vs 0.143 (10/70); 139 vs 20 ms/image (6.8x slower) | not measured | not adopted (slow; video frames are already 1280 px) | `results/traffic_signs/tiling_y11n_1280/metrics_val.txt` |
+| **YOLO11s** (final) | 0.738 / 0.728 (228, 81); recall <10 px 0.286 (20/70) | 0.795 / 0.599 | **chosen** | `results/traffic_signs/train_y11s_1280/metrics_*_val.txt` |
+
+Bootstrap 95% CIs (`src/traffic_signs/11_bootstrap_ci.py`, resampling images with replacement, 2000 rounds, seed 0,
+paired: all models use the same resamples; * = CI excludes 0). Sources: `results/traffic_signs/bootstrap/ci_test.txt`, `ci_val.txt`.
+
+| Comparison | Precision | Recall | F1 | Recall <10 px (height) |
+|---|---|---|---|---|
+| **test**, YOLO11s - YOLO11n | +0.009 [-0.039, +0.059] | +0.090 [+0.047, +0.135] * | +0.049 [+0.012, +0.088] * | +0.189 [+0.095, +0.295] * |
+| val, no flip - YOLO11n | -0.067 [-0.120, -0.012] * | -0.003 [-0.041, +0.034] | -0.031 [-0.065, +0.004] | -0.029 [-0.094, +0.028] |
+| val, other_sign - YOLO11n | -0.025 [-0.083, +0.031] | -0.042 [-0.085, +0.000] | -0.035 [-0.076, +0.004] | see `ci_val.txt` |
+| val, YOLO11s - YOLO11n | -0.016 [-0.069, +0.037] | +0.102 [+0.062, +0.142] * | +0.049 [+0.011, +0.085] * | +0.143 [+0.041, +0.244] * |
+
+Test values with CI: YOLO11s P 0.676 [0.630, 0.726], R 0.718 [0.669, 0.773]; YOLO11n P 0.668 [0.609, 0.723],
+R 0.628 [0.570, 0.686]. Per-class CIs are wide (e.g. test stop recall 0.857 [0.692, 1.000], 21 boxes), so do not
+rank classes by small differences.
