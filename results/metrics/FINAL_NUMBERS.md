@@ -3,8 +3,8 @@
 Use only these numbers in the final report, and cite the file next to each one. Protocol everywhere:
 conf 0.25, IoU 0.5, greedy matching; **agnostic** = was the object found, **aware** = found with the right class.
 Final models (chosen on val only, tested once): lights **v3 = YOLO11s**, signs **YOLO11s** (`y11s_1280`).
-Status on 27 Dec 2026: every source file below is on main (PRs #15-#18 merged), except section 7, which is on the
-`evaluation` branch until its next PR.
+Status on 28 Dec 2026: every source file below is on main (PRs #15-#21 merged), except the IoU 0.3 check
+under section 3 (`*_iou03/` folders of the final models), which is on the `evaluation` branch until its next PR.
 mAP50 values come from the model owners' Ultralytics `model.val()` runs; Person 4 did not recompute them
 (the val images are not on Person 4's machine), but P/R at conf 0.25 on the same val sets were reproduced exactly.
 mAP50 is measured on val, where the models were selected, so it is slightly optimistic; do not put it in one
@@ -48,6 +48,20 @@ Figure: `results/metrics/figures/recall_by_common_size.{png,pdf}`.
 | Signs YOLO11n (first model) / test | 0.241 (20/83) | 0.689 (82/119) | 0.893 (108/121) | `size_min/signs_test/` |
 
 Write under the figure: same definition, but different datasets and models, so it is not a "which task is easier" comparison.
+
+**IoU sensitivity check with the final models** (IoU 0.3 instead of 0.5; NOT the protocol, only shows how many
+errors are near misses; class-agnostic, size = min(w, h); IoU 0.5 values from `size_min/`, IoU 0.3 from `*_iou03/`):
+
+| Model / set | TP (0.5 -> 0.3) | FP (0.5 -> 0.3) | Found <10 px (0.5 -> 0.3) | Source (IoU 0.3) |
+|---|---|---|---|---|
+| Lights v3 / val | 1325 -> 1400 | 226 -> 151 | 643 -> 712 of 1013 | `results/metrics/lights_v3_val_iou03/` |
+| Signs YOLO11s / val | 229 -> 231 | 80 -> 78 | 34 -> 34 of 87 | `results/metrics/signs_y11s_val_iou03/` |
+| Signs YOLO11s / test | 238 -> 240 | 105 -> 103 | 33 -> 34 of 83 | `results/metrics/signs_y11s_test_iou03/` |
+
+Same conclusion as with the first models: signs almost unchanged (small signs are not detected at all); for
+lights, 75 of the 226 FPs (one third) lie on a real light with IoU 0.3-0.5, and 301 of the 1013 lights below
+10 px are still missed at IoU 0.3. The v3 val predictions come from a CSV rounded to 0.1 px (v1 used the
+6-decimal txt); both IoU columns use the same file, so the comparison is consistent.
 
 ## 4. Video pipeline and tracking (Bosch test video, lights v3)
 

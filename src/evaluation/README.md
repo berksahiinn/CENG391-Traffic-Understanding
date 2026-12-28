@@ -418,6 +418,12 @@ python src/evaluation/evaluation.py signs --pred $T/predictions_test.csv --gt $H
   --out $M/size_min/signs_y11s_test --size-dim min --sizes $H/image_sizes.csv
 # (val: replace "test" with "val"; first sign model: train_y11n_1280 -> size_min/signs_{val,test})
 python src/evaluation/plot_metrics.py
+# IoU 0.3 sensitivity check with the final models (compare with the size_min/ folders above)
+python src/evaluation/evaluation.py lights --pred results/traffic_lights/tiling_v3/val/predictions_normal.csv \
+  --gt datasets/traffic_lights_eval/val_gt_labels.zip --out $M/lights_v3_val_iou03 --size-dim min --iou 0.3
+python src/evaluation/evaluation.py signs --pred $T/predictions_test.csv --gt $H/gt_test.csv \
+  --out $M/signs_y11s_test_iou03 --size-dim min --sizes $H/image_sizes.csv --iou 0.3
+# (val: replace "test" with "val")
 
 # sign tracking on the labelled Kraków clip (needs motmetrics)
 python src/evaluation/mot_eval.py --pred $P/krakow_final_track/detections.csv --gt data/krakow_signs_gt/gt \

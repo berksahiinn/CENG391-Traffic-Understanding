@@ -1,0 +1,8 @@
+,stop,yield,speed_limit,no_entry,priority_road,no_parking,missed
+stop,29,0,0,1,0,0,7
+yield,0,36,0,0,0,0,12
+speed_limit,0,0,94,0,0,0,32
+no_entry,0,0,0,27,0,0,10
+priority_road,0,0,0,0,13,0,2
+no_parking,0,0,0,0,0,31,19
+FP,9,2,38,6,5,18,0
