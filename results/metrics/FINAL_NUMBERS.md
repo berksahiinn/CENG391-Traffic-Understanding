@@ -19,6 +19,8 @@ table with the conf 0.25 test numbers as if they were comparable.
 | val, 3 seeds (aware F1 mean ± std) | 0.774 ± 0.001 | `results/traffic_lights/seed_summary.csv` |
 | Bosch test PNG, agnostic P / R | 0.876 / 0.845 (TP 11400, FP 1621 of 13486) | `results/metrics/lights_png_bosch_test_v3/summary.csv` |
 | Bosch test PNG, aware P / R | 0.873 / 0.843 | same |
+| Bosch test PNG, classification accuracy (state correct among found lights) | 0.997 (11363/11400); per true state red 1.000, yellow 0.934, green 1.000, off 0.000 (26 found, all with a colour) | `results/metrics/lights_png_bosch_test_v3/classification_accuracy.csv` |
+| val, classification accuracy | 0.965 (1278/1325) | `results/metrics/size_min/lights_v3_val/classification_accuracy.csv` |
 | Bosch test PNG, recall by width <10 / 10-20 / >=20 px | 0.788 (6796/8624) / 0.949 / 0.930 | `.../lights_png_bosch_test_v3/recall_by_size_class_agnostic.csv` |
 | Bosch test PNG, recall occluded / not occluded | 0.534 (1114/2088) / 0.902 | `.../lights_png_bosch_test_v3/recall_by_occlusion_class_agnostic.csv` |
 | `off` lights with the right state (test PNG) | 0 of 442 | `results/traffic_lights/video_v3/comparison.csv` (recall_off, aware) |
