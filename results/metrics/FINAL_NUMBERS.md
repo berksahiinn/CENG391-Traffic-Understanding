@@ -3,8 +3,8 @@
 Use only these numbers in the final report, and cite the file next to each one. Protocol everywhere:
 conf 0.25, IoU 0.5, greedy matching; **agnostic** = was the object found, **aware** = found with the right class.
 Final models (chosen on val only, tested once): lights **v3 = YOLO11s**, signs **YOLO11s** (`y11s_1280`).
-Status on 27 Dec 2026: every source file below is on main (PRs #15-#18 merged), except section 7, which is on the
-`evaluation` branch until its next PR.
+Status on 28 Dec 2026: every source file below is on main (PRs #15-#21 merged), except the IoU 0.3 check
+under section 3 (`*_iou03/` folders of the final models), which is on the `evaluation` branch until its next PR.
 mAP50 values come from the model owners' Ultralytics `model.val()` runs; Person 4 did not recompute them
 (the val images are not on Person 4's machine), but P/R at conf 0.25 on the same val sets were reproduced exactly.
 mAP50 is measured on val, where the models were selected, so it is slightly optimistic; do not put it in one
@@ -19,6 +19,8 @@ table with the conf 0.25 test numbers as if they were comparable.
 | val, 3 seeds (aware F1 mean ± std) | 0.774 ± 0.001 | `results/traffic_lights/seed_summary.csv` |
 | Bosch test PNG, agnostic P / R | 0.876 / 0.845 (TP 11400, FP 1621 of 13486) | `results/metrics/lights_png_bosch_test_v3/summary.csv` |
 | Bosch test PNG, aware P / R | 0.873 / 0.843 | same |
+| Bosch test PNG, classification accuracy (state correct among found lights) | 0.997 (11363/11400); per true state red 1.000, yellow 0.934, green 1.000, off 0.000 (26 found, all with a colour) | `results/metrics/lights_png_bosch_test_v3/classification_accuracy.csv` |
+| val, classification accuracy | 0.965 (1278/1325) | `results/metrics/size_min/lights_v3_val/classification_accuracy.csv` |
 | Bosch test PNG, recall by width <10 / 10-20 / >=20 px | 0.788 (6796/8624) / 0.949 / 0.930 | `.../lights_png_bosch_test_v3/recall_by_size_class_agnostic.csv` |
 | Bosch test PNG, recall occluded / not occluded | 0.534 (1114/2088) / 0.902 | `.../lights_png_bosch_test_v3/recall_by_occlusion_class_agnostic.csv` |
 | `off` lights with the right state (test PNG) | 0 of 442 | `results/traffic_lights/video_v3/comparison.csv` (recall_off, aware) |
@@ -48,6 +50,20 @@ Figure: `results/metrics/figures/recall_by_common_size.{png,pdf}`.
 | Signs YOLO11n (first model) / test | 0.241 (20/83) | 0.689 (82/119) | 0.893 (108/121) | `size_min/signs_test/` |
 
 Write under the figure: same definition, but different datasets and models, so it is not a "which task is easier" comparison.
+
+**IoU sensitivity check with the final models** (IoU 0.3 instead of 0.5; NOT the protocol, only shows how many
+errors are near misses; class-agnostic, size = min(w, h); IoU 0.5 values from `size_min/`, IoU 0.3 from `*_iou03/`):
+
+| Model / set | TP (0.5 -> 0.3) | FP (0.5 -> 0.3) | Found <10 px (0.5 -> 0.3) | Source (IoU 0.3) |
+|---|---|---|---|---|
+| Lights v3 / val | 1325 -> 1400 | 226 -> 151 | 643 -> 712 of 1013 | `results/metrics/lights_v3_val_iou03/` |
+| Signs YOLO11s / val | 229 -> 231 | 80 -> 78 | 34 -> 34 of 87 | `results/metrics/signs_y11s_val_iou03/` |
+| Signs YOLO11s / test | 238 -> 240 | 105 -> 103 | 33 -> 34 of 83 | `results/metrics/signs_y11s_test_iou03/` |
+
+Same conclusion as with the first models: signs almost unchanged (small signs are not detected at all); for
+lights, 75 of the 226 FPs (one third) lie on a real light with IoU 0.3-0.5, and 301 of the 1013 lights below
+10 px are still missed at IoU 0.3. The v3 val predictions come from a CSV rounded to 0.1 px (v1 used the
+6-decimal txt); both IoU columns use the same file, so the comparison is consistent.
 
 ## 4. Video pipeline and tracking (Bosch test video, lights v3)
 
